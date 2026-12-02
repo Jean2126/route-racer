@@ -3,6 +3,7 @@ import { CAR } from './carParams';
 const RPM = 60 / (2 * Math.PI);
 const E = CAR.engine;
 const DIFF_STIFFNESS = 100; // N·m par rad/s d'écart entre roues
+const AUTO_HOLD = 1;
 
 export function torqueAt(rpm: number): number {
   const c = E.torqueCurve;
@@ -25,6 +26,8 @@ export class Powertrain {
   private omega = (E.idleRpm / RPM);
   private shiftTimer = 0;
   private pendingGear: number | null = null;
+  /** Délai minimal entre deux décisions de la boîte auto (s). */
+  private autoHold = 0;
 
   get rpm(): number { return this.omega * RPM; }
   set rpm(v: number) { this.omega = v / RPM; }
@@ -46,11 +49,11 @@ export class Powertrain {
 
   /** Décision sur le régime imposé par les roues (indépendant du glissement d'embrayage). */
   private autoShift(wheelOmega: number): void {
-    if (!this.auto || this.gear < 1 || this.pendingGear !== null) return;
+    if (!this.auto || this.gear < 1 || this.pendingGear !== null || this.autoHold > 0) return;
     const rpm = Math.abs(wheelOmega * this.ratio()) * RPM, { upRpm, downRpm } = CAR.autoShift;
-    if (rpm > upRpm && this.gear < CAR.gears.length) this.requestGear(this.gear + 1);
+    if (rpm > upRpm && this.gear < CAR.gears.length) { this.requestGear(this.gear + 1); this.autoHold = AUTO_HOLD; }
     else if (rpm < downRpm && this.gear > 1 && (rpm * this.ratio(this.gear - 1)) / this.ratio() < upRpm - 500)
-      this.requestGear(this.gear - 1);
+    { this.requestGear(this.gear - 1); this.autoHold = AUTO_HOLD; }
   }
 
   /**
@@ -62,6 +65,7 @@ export class Powertrain {
       this.shiftTimer -= dt;
       if (this.shiftTimer <= 0) { this.gear = this.pendingGear; this.pendingGear = null; }
     }
+    this.autoHold = Math.max(0, this.autoHold - dt);
     this.autoShift((wheelOmegaL + wheelOmegaR) / 2);
 
     const rpm = this.rpm;
@@ -79,7 +83,9 @@ export class Powertrain {
       engagement *= clamp((rpm - 700) / 300, 0, 1); // anti-calage
     }
     const cap = engagement * CAR.clutchMaxTorque;
-    const Tc = clamp(((this.omega - omegaIn) * E.inertia) / dt + Te, -cap, cap);
+    // Couple qui égalise les vitesses en un pas, compte tenu des deux inerties (moteur et roues motrices).
+    const wheelSide = ratio === 0 ? 0 : (ratio * ratio) / (2 * CAR.wheelInertia);
+    const Tc = clamp((this.omega - omegaIn + (dt * Te) / E.inertia) / (dt * (1 / E.inertia + wheelSide)), -cap, cap);
     this.omega = Math.max(0, this.omega + ((Te - Tc) / E.inertia) * dt);
 
     const Tin = Tc * ratio;
