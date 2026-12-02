@@ -8,13 +8,17 @@ const CELL = 20;
 const WIDTH_SMOOTH_M = 20;
 const FALLBACK_WIDTH = 5.5;
 
-type Piece = { a: Vec2; b: Vec2; seg: RoadSegment };
+type Piece = { a: Vec2; b: Vec2; za: number; zb: number; seg: RoadSegment };
+
+/** Natures BD TOPO non carrossables, ignorées pour l'appariement. */
+const NOT_DRIVABLE = new Set(['Sentier', 'Escalier', 'Piste cyclable', 'Bac ou liaison maritime']);
 
 function buildIndex(segs: RoadSegment[]) {
   const grid = new Map<string, Piece[]>();
-  for (const seg of segs)
+  for (const seg of segs.filter((s) => !NOT_DRIVABLE.has(s.nature)))
     for (let i = 1; i < seg.coords.length; i++) {
       const a = seg.coords[i - 1], b = seg.coords[i];
+      const za = seg.z?.[i - 1] ?? NaN, zb = seg.z?.[i] ?? NaN;
       const x0 = Math.floor((Math.min(a[0], b[0]) - MAX_DIST) / CELL), x1 = Math.floor((Math.max(a[0], b[0]) + MAX_DIST) / CELL);
       const y0 = Math.floor((Math.min(a[1], b[1]) - MAX_DIST) / CELL), y1 = Math.floor((Math.max(a[1], b[1]) + MAX_DIST) / CELL);
       for (let x = x0; x <= x1; x++)
@@ -22,20 +26,20 @@ function buildIndex(segs: RoadSegment[]) {
           const k = `${x},${y}`;
           let list = grid.get(k);
           if (!list) grid.set(k, (list = []));
-          list.push({ a, b, seg });
+          list.push({ a, b, za, zb, seg });
         }
     }
   return (p: Vec2) => grid.get(`${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`) ?? [];
 }
 
-function nearest(p: Vec2, t: Vec2, pieces: Piece[]): RoadSegment | null {
-  let best: RoadSegment | null = null, bestD = MAX_DIST;
-  for (const { a, b, seg } of pieces) {
+function nearest(p: Vec2, t: Vec2, pieces: Piece[]): { seg: RoadSegment; z: number } | null {
+  let best: { seg: RoadSegment; z: number } | null = null, bestD = MAX_DIST;
+  for (const { a, b, za, zb, seg } of pieces) {
     const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
     if (l === 0 || Math.abs((dx * t[0] + dy * t[1]) / l) < MIN_COS) continue;
     const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (l * l)));
     const d = Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy);
-    if (d <= bestD) { bestD = d; best = seg; }
+    if (d <= bestD) { bestD = d; best = { seg, z: za + (zb - za) * u }; }
   }
   return best;
 }
@@ -63,9 +67,13 @@ function movingAverage(v: number[], half: number): number[] {
   });
 }
 
-export function assignAttributes(cl: Centerline, segs: RoadSegment[]): { width: number[]; isBridge: boolean[]; lanes: number[] } {
+export function assignAttributes(
+  cl: Centerline, segs: RoadSegment[],
+): { width: number[]; isBridge: boolean[]; lanes: number[]; roadZ: number[] } {
   const lookup = buildIndex(segs);
-  const matched = cl.points.map((p, i) => nearest(p, cl.tangents[i], lookup(p)));
+  const hits = cl.points.map((p, i) => nearest(p, cl.tangents[i], lookup(p)));
+  const matched = hits.map((h) => h?.seg ?? null);
+  const roadZ = hits.map((h) => h?.z ?? NaN);
   const rawWidth = fillNearest(matched.map((m) => (m ? m.width ?? defaultWidth(m.nature, m.lanes) : null)), FALLBACK_WIDTH);
   const spacing = cl.points.length > 1 ? cl.length / (cl.points.length - 1) : 2;
   const width = movingAverage(rawWidth, Math.max(1, Math.round(WIDTH_SMOOTH_M / 2 / spacing)));
@@ -74,5 +82,5 @@ export function assignAttributes(cl: Centerline, segs: RoadSegment[]): { width: 
     2,
   );
   const isBridge = matched.map((m) => m?.position === 'pont');
-  return { width, isBridge, lanes };
+  return { width, isBridge, lanes, roadZ };
 }

@@ -12,9 +12,12 @@ import { CameraRig } from './render/cameras';
 import { mountMapSelect } from './ui/mapSelect';
 import { createLoading } from './ui/loading';
 import { createHud } from './ui/hud';
+import { parsePointsParam } from './ui/format';
 
 const app = document.getElementById('app')!;
-const fixtures = new URLSearchParams(location.search).has('fixtures');
+const params = new URLSearchParams(location.search);
+const fixtures = params.has('fixtures');
+const linkedPoints = parsePointsParam(params.get('points'));
 
 function showMap(): void {
   app.innerHTML = '';
@@ -122,4 +125,5 @@ async function play(course: Course): Promise<void> {
 }
 
 if (fixtures) void import('./dev/fixtureFetch').then((m) => load(m.FIXTURE_POINTS));
+else if (linkedPoints) void load(linkedPoints);
 else showMap();

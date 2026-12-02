@@ -4,7 +4,7 @@ import type { RoadSegment } from '../data/ign/roadSegments';
 import type { ElevationField } from '../terrain/elevationField';
 import type { Centerline } from './centerline';
 import { assignAttributes } from './attributes';
-import { computeBank, filterProfile } from './profile';
+import { computeBank, fillGaps, filterProfile } from './profile';
 
 export type V3 = [number, number, number];
 export type TrackSample = {
@@ -15,7 +15,7 @@ export type TrackModel = { samples: TrackSample[]; length: number; bbox: BBox; o
 
 /** Assemble le modèle de route en repère local Three.js (X = Est, Y = altitude, Z = −Nord). */
 export function buildTrackModel(cl: Centerline, segs: RoadSegment[], field: ElevationField): TrackModel {
-  const { width, isBridge, lanes } = assignAttributes(cl, segs);
+  const { width, isBridge, lanes, roadZ } = assignAttributes(cl, segs);
   const zc: number[] = [], zl: number[] = [], zr: number[] = [];
   cl.points.forEach((p, i) => {
     const [tx, ty] = cl.tangents[i], h = width[i] / 2;
@@ -23,7 +23,13 @@ export function buildTrackModel(cl: Centerline, segs: RoadSegment[], field: Elev
     zl.push(field.heightAt(p[0] - ty * h, p[1] + tx * h));
     zr.push(field.heightAt(p[0] + ty * h, p[1] - tx * h));
   });
-  const z = filterProfile(cl.s, zc, isBridge);
+  // Altitude de chaussée BD TOPO prioritaire (le relief sous un axe décalé peut être un talus) ;
+  // ailleurs, relief corrigé de l'écart BD TOPO − relief le plus proche, pour éviter toute marche.
+  const offset = roadZ.map((r, i) => r - zc[i]);
+  const hasOffset = offset.some(Number.isFinite);
+  const offsetFilled = hasOffset ? fillGaps(offset, (i) => !Number.isFinite(offset[i])) : offset.map(() => 0);
+  const zRoad = zc.map((v, i) => (Number.isFinite(roadZ[i]) ? roadZ[i] : v + offsetFilled[i]));
+  const z = filterProfile(cl.s, zRoad, isBridge);
   const spacing = cl.points.length > 1 ? cl.length / (cl.points.length - 1) : 2;
   const bank = computeBank(zl, zr, width, isBridge, spacing);
 

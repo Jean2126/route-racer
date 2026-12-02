@@ -1,5 +1,5 @@
 const MEDIAN_WINDOW = 5;
-const PROFILE_SIGMA_M = 6;
+const PROFILE_SIGMA_M = 10;
 const BANK_SIGMA_M = 10;
 const BANK_MAX = 0.08;
 

@@ -3,7 +3,7 @@ import { buildCenterline } from '../../src/track/centerline';
 import type { RoadSegment } from '../../src/data/ign/roadSegments';
 
 const seg = (coords: [number, number][], p: Partial<RoadSegment> = {}): RoadSegment =>
-  ({ coords, width: 7, lanes: 2, nature: 'Route à 1 chaussée', position: 'sol', ...p });
+  ({ coords, z: null, width: 7, lanes: 2, nature: 'Route à 1 chaussée', position: 'sol', ...p });
 const cl = buildCenterline([[0, 0], [100, 0]]);
 
 test('tronçon le plus proche, intersection perpendiculaire ignorée', () => {
@@ -46,4 +46,23 @@ test('voies : nombre BD TOPO, sinon déduit de la largeur', () => {
 test('largeur lissée sur 20 m (pas de marche)', () => {
   const a = assignAttributes(cl, [seg([[0, 0], [50, 0]], { width: 4 }), seg([[50, 0], [100, 0]], { width: 8 })]);
   for (let i = 1; i < a.width.length; i++) expect(Math.abs(a.width[i] - a.width[i - 1])).toBeLessThan(0.45);
+});
+
+test('sentier parallèle ignoré (données réelles BD TOPO)', () => {
+  const a = assignAttributes(cl, [
+    seg([[0, 5], [100, 5]], { width: null, lanes: null, nature: 'Sentier', position: 'pont' }),
+    seg([[0, 0], [100, 0]], { width: 6.5, nature: 'Route à 1 chaussée' }),
+  ]);
+  for (const w of a.width) expect(w).toBeCloseTo(6.5, 6);
+  expect(a.isBridge.some(Boolean)).toBe(false);
+  const onlyPath = assignAttributes(cl, [seg([[0, 1], [100, 1]], { width: 2, nature: 'Escalier' })]);
+  for (const w of onlyPath.width) expect(w).toBe(5.5);
+});
+
+test('altitude de la chaussée interpolée depuis la BD TOPO', () => {
+  const a = assignAttributes(cl, [seg([[0, 0], [100, 0]], { z: [100, 110] }), seg([[0, 30], [100, 30]], { z: [0, 0] })]);
+  expect(a.roadZ[0]).toBeCloseTo(100, 6);
+  expect(a.roadZ[25]).toBeCloseTo(105, 6);
+  const none = assignAttributes(cl, [seg([[0, 0], [100, 0]])]);
+  expect(none.roadZ.every(Number.isNaN)).toBe(true);
 });

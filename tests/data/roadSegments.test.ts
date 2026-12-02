@@ -14,7 +14,7 @@ test('parse les tronçons', async () => {
   expect(url).toContain('SRSNAME=EPSG:2154');
   expect(url).toContain('BBOX=0,-10,400,10,EPSG:2154');
   expect(segs).toHaveLength(4);
-  expect(segs[0]).toEqual({ coords: [[100, 0], [200, 0]], width: 6.5, lanes: 2, nature: 'Route à 1 chaussée', position: 'sol' });
+  expect(segs[0]).toEqual({ coords: [[100, 0], [200, 0]], z: [210.5, 212], width: 6.5, lanes: 2, nature: 'Route à 1 chaussée', position: 'sol' });
   expect(segs[1].width).toBeNull();
   expect(segs[2].width).toBeNull(); // 0 → null
   expect(segs[2].position).toBe('pont');
@@ -54,7 +54,7 @@ test('largeurs par défaut', () => {
 });
 
 const seg = (len: number, position: RoadSegment['position']): RoadSegment =>
-  ({ coords: [[0, 0], [len, 0]], width: null, lanes: null, nature: 'x', position });
+  ({ coords: [[0, 0], [len, 0]], z: null, width: null, lanes: null, nature: 'x', position });
 
 test('validation de l\'itinéraire', () => {
   expect(ROUTE_MAX_LENGTH_M).toBe(10_000);
@@ -63,4 +63,16 @@ test('validation de l\'itinéraire', () => {
   expect(() => validateRoute(5000, [seg(30, 'tunnel')])).toThrow("Ce tronçon passe dans un tunnel, non pris en charge pour l'instant");
   expect(() => validateRoute(5000, [seg(10, 'tunnel'), seg(300, 'pont')])).not.toThrow();
   expect(() => validateRoute(10_000, [])).not.toThrow();
+});
+
+test('altitude BD TOPO : 2D → null, −1000 (inconnue) → NaN', async () => {
+  const fc = { features: [
+    { geometry: { type: 'LineString', coordinates: [[0, 0], [1, 0]] }, properties: { nature: 'x', position_par_rapport_au_sol: '0' } },
+    { geometry: { type: 'LineString', coordinates: [[0, 0, -1000], [1, 0, 300]] }, properties: { nature: 'x', position_par_rapport_au_sol: '0' } },
+  ] };
+  const fetchImpl = (async () => new Response(JSON.stringify(fc))) as typeof fetch;
+  const segs = await fetchRoadSegments({ minX: 0, minY: 0, maxX: 9, maxY: 9 }, { fetchImpl });
+  expect(segs[0].z).toBeNull();
+  expect(Number.isNaN(segs[1].z![0])).toBe(true);
+  expect(segs[1].z![1]).toBe(300);
 });

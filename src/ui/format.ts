@@ -10,3 +10,11 @@ export function formatGear(gear: number, auto: boolean): string {
   if (gear === 0) return 'N';
   return auto ? `A${gear}` : String(gear);
 }
+
+/** « lon,lat;lon,lat;… » → points (au moins 2), sinon null. */
+export function parsePointsParam(v: string | null): [number, number][] | null {
+  if (!v) return null;
+  const pts = v.split(';').map((p) => p.split(',').map(Number));
+  if (pts.length < 2 || pts.some((p) => p.length !== 2 || p.some((n) => !Number.isFinite(n)))) return null;
+  return pts as [number, number][];
+}

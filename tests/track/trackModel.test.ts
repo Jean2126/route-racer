@@ -35,3 +35,12 @@ test('route vers le nord : Z local décroît', () => {
   expect(t.samples[10].pos[2]).toBeCloseTo(-20, 3);
   expect(t.samples[10].right[0]).toBeCloseTo(1, 6); // à droite = est
 });
+
+test('profil : altitude BD TOPO prioritaire ; ailleurs relief + écart BD TOPO prolongé (pas de marche)', () => {
+  const cl = buildCenterline([[1100, 1200], [1300, 1200]]);
+  const seg = { coords: [[1100, 1200], [1200, 1200]] as [number, number][], z: [50, 60], width: 6, lanes: 2, nature: 'Route à 1 chaussée', position: 'sol' as const };
+  const t = buildTrackModel(cl, [seg], slopeField());
+  expect(t.samples[25].pos[1]).toBeCloseTo(55, 1); // x = 1150 : BD TOPO
+  expect(t.samples[90].pos[1]).toBeCloseTo(67.2, 1); // x = 1280 : relief 128 − écart 60,8 (dernier point apparié, x = 1208)
+  for (let i = 1; i < t.samples.length; i++) expect(Math.abs(t.samples[i].pos[1] - t.samples[i - 1].pos[1])).toBeLessThan(0.3);
+});

@@ -4,6 +4,8 @@ import { fetchAllFeatures } from './wfs';
 
 export type RoadSegment = {
   coords: Vec2[];
+  /** Altitude BD TOPO de la chaussée par sommet (NaN si inconnue) ; null si géométrie 2D. */
+  z: number[] | null;
   width: number | null;
   lanes: number | null;
   nature: string;
@@ -22,15 +24,20 @@ export class RouteRejected extends Error {
 
 const positive = (v: unknown): number | null => (typeof v === 'number' && v > 0 ? v : null);
 
-function lineCoords(geom: { type: string; coordinates: unknown }): Vec2[] {
+function lineCoords(geom: { type: string; coordinates: unknown }): { coords: Vec2[]; z: number[] | null } {
   const lines = (geom.type === 'MultiLineString' ? geom.coordinates : [geom.coordinates]) as number[][][];
-  const out: Vec2[] = [];
+  const coords: Vec2[] = [], z: number[] = [];
+  let has3d = false;
   for (const line of lines)
     for (const c of line) {
-      const last = out[out.length - 1];
-      if (!last || last[0] !== c[0] || last[1] !== c[1]) out.push([c[0], c[1]]);
+      const last = coords[coords.length - 1];
+      if (last && last[0] === c[0] && last[1] === c[1]) continue;
+      coords.push([c[0], c[1]]);
+      has3d ||= c.length > 2;
+      // BD TOPO : −1000 = altitude inconnue.
+      z.push(c.length > 2 && c[2] > -500 ? c[2] : NaN);
     }
-  return out;
+  return { coords, z: has3d ? z : null };
 }
 
 function position(v: unknown): RoadSegment['position'] {
@@ -43,7 +50,7 @@ export async function fetchRoadSegments(bbox: BBox, opts?: IgnFetchOptions): Pro
   return feats
     .filter((f) => f.geometry)
     .map((f) => ({
-      coords: lineCoords(f.geometry!),
+      ...lineCoords(f.geometry!),
       width: positive(f.properties.largeur_de_chaussee),
       lanes: positive(f.properties.nombre_de_voies),
       nature: String(f.properties.nature ?? ''),
