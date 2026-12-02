@@ -85,6 +85,14 @@ export class Vehicle {
 
   get wheels(): readonly WheelState[] { return this.W; }
 
+  /** Centre de chaque roue dans le repère du châssis (pour l'affichage). */
+  wheelLocalCenters(): [number, number, number][] {
+    return this.W.map((w) => {
+      const drop = w.contact ? CAR.suspensionRest - w.compression : CAR.suspensionRest;
+      return [w.mount.x, w.mount.y - drop, w.mount.z];
+    });
+  }
+
   private rot(): Quaternion {
     const r = this.body.rotation();
     return this.q.set(r.x, r.y, r.z, r.w);
