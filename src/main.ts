@@ -13,8 +13,10 @@ import { mountMapSelect } from './ui/mapSelect';
 import { createLoading } from './ui/loading';
 import { createHud } from './ui/hud';
 import { parsePointsParam } from './ui/format';
+import { safeStorage } from './ui/storage';
 
 const app = document.getElementById('app')!;
+const storage = safeStorage();
 const params = new URLSearchParams(location.search);
 const fixtures = params.has('fixtures');
 const linkedPoints = parsePointsParam(params.get('points'));
@@ -24,10 +26,10 @@ function showMap(): void {
   const ui = mountMapSelect(app, (points) => { ui.dispose(); void load(points); });
 }
 
-async function load(points: LngLat[]): Promise<void> {
+async function load(points: LngLat[], demoFetch?: typeof fetch): Promise<void> {
   const loading = createLoading(app, () => { loading.dispose(); showMap(); });
   try {
-    const fetchImpl = fixtures ? (await import('./dev/fixtureFetch')).fixtureFetch : undefined;
+    const fetchImpl = demoFetch ?? (fixtures ? (await import('./dev/fixtureFetch')).fixtureFetch : undefined);
     const course = await buildCourse(points, loading.progress, fetchImpl);
     loading.dispose();
     await play(course);
@@ -53,18 +55,18 @@ async function play(course: Course): Promise<void> {
   const startHeading = headingFromDirection(start.tangent[0], start.tangent[2]);
   const startPitch = Math.asin(Math.max(-1, Math.min(1, start.tangent[1])));
   const vehicle = new Vehicle(pw, startPos(), startHeading, startPitch);
-  const input = new InputManager(window);
+  const input = new InputManager(window, undefined, storage);
   const edges = new EdgeLatch();
-  let race = new Race(course.track, course.routeKey, localStorage);
+  let race = new Race(course.track, course.routeKey, storage);
   const rig = new CameraRig(view.camera);
   const car = createCarModel();
   view.scene.add(car.group);
   const hud = createHud(container);
   const help = document.createElement('div');
   help.className = 'panel help';
-  help.innerHTML = 'Z/↑ gaz · S/↓ frein · Q/D direction · Espace frein à main<br>E/A rapports · M auto/manuel · C caméra · R repositionner · Échap pause';
+  help.innerHTML = (DEMO ? '<b>Démo : lacets au-dessus du Bourg-d\'Oisans (Isère), données IGN réelles enregistrées.</b><br>' : '') + 'Z/↑ gaz · S/↓ frein · Q/D direction · Espace frein à main<br>E/A rapports · M auto/manuel · C caméra · R repositionner · Échap pause';
   container.appendChild(help);
-  setTimeout(() => help.remove(), 8000);
+  setTimeout(() => help.remove(), DEMO ? 15000 : 8000);
 
   const pause = document.createElement('div');
   pause.className = 'panel pause';
@@ -73,7 +75,7 @@ async function play(course: Course): Promise<void> {
   container.appendChild(pause);
   let paused = false, running = true;
   const setPaused = (p: boolean) => { paused = p; pause.hidden = !p; };
-  const restart = () => { vehicle.reset(startPos(), startHeading, startPitch); race = new Race(course.track, course.routeKey, localStorage); setPaused(false); };
+  const restart = () => { vehicle.reset(startPos(), startHeading, startPitch); race = new Race(course.track, course.routeKey, storage); setPaused(false); };
   (pause.querySelector('.resume') as HTMLElement).onclick = () => setPaused(false);
   (pause.querySelector('.restart') as HTMLElement).onclick = restart;
   (pause.querySelector('.change') as HTMLElement).onclick = () => {
@@ -123,6 +125,8 @@ async function play(course: Course): Promise<void> {
   requestAnimationFrame(frame);
 }
 
-if (fixtures) void import('./dev/fixtureFetch').then((m) => load(m.FIXTURE_POINTS));
+const DEMO = import.meta.env.VITE_DEMO === '1';
+if (DEMO) void import('./dev/recordedFetch').then(async (m) => { const r = await m.createRecordedFetch('./demo-data/'); await load(r.points, r.fetchImpl); });
+else if (fixtures) void import('./dev/fixtureFetch').then((m) => load(m.FIXTURE_POINTS));
 else if (linkedPoints) void load(linkedPoints);
 else showMap();

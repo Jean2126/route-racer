@@ -1,4 +1,5 @@
 import { InputManager, type GamepadMapping } from '../input/input';
+import { safeStorage } from './storage';
 
 const ACTIONS: [keyof GamepadMapping, string][] = [
   ['steerAxis', 'Direction'], ['throttle', 'Accélérateur'], ['brake', 'Frein'], ['clutch', 'Embrayage'],
@@ -7,7 +8,7 @@ const ACTIONS: [keyof GamepadMapping, string][] = [
 
 /** Panneau d'affectation des axes et boutons de la manette ou du volant. */
 export function openGamepadSettings(root: HTMLElement): () => void {
-  const im = new InputManager(new EventTarget());
+  const im = new InputManager(new EventTarget(), undefined, safeStorage());
   const el = document.createElement('div');
   el.className = 'panel pad-settings';
   el.innerHTML = `<h2>Manette / volant</h2><p class="pad-status"></p><table></table>

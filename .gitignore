@@ -1,3 +1,5 @@
 .superpowers/
 node_modules/
 dist/
+demo-data/
+dist-demo/

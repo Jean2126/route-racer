@@ -9,7 +9,9 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "test:reseau": "RR_NETWORK=1 NODE_USE_ENV_PROXY=1 vitest run tests/network"
+    "test:reseau": "RR_NETWORK=1 NODE_USE_ENV_PROXY=1 vitest run tests/network",
+    "demo:enregistrer": "RR_RECORD=1 NODE_USE_ENV_PROXY=1 vitest run tests/network/record.test.ts",
+    "demo:build": "VITE_DEMO=1 vite build --base ./ --outDir dist-demo && cp -r demo-data dist-demo/demo-data"
   },
   "keywords": [],
   "author": "",
