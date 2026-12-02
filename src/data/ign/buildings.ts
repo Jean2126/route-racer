@@ -1,0 +1,38 @@
+import type { BBox, Vec2 } from '../../geo/types';
+import type { IgnFetchOptions } from './http';
+import { fetchAllFeatures } from './wfs';
+
+export type Building = { footprint: Vec2[]; height: number };
+const DEFAULT_HEIGHT = 6;
+const MAX_DIST = 150;
+
+function distToPolyline(p: Vec2, pts: Vec2[]): number {
+  let best = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / l2));
+    best = Math.min(best, Math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy));
+  }
+  return best;
+}
+
+/** Bâtiments BD TOPO à ≤ 150 m de l'axe (L93) ; hauteur absente → 6 m. */
+export async function fetchBuildings(bbox: BBox, axisL93: Vec2[], opts?: IgnFetchOptions): Promise<Building[]> {
+  const feats = await fetchAllFeatures('BDTOPO_V3:batiment', bbox, opts);
+  const out: Building[] = [];
+  for (const f of feats) {
+    if (!f.geometry) continue;
+    const polys = (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates]) as number[][][][];
+    const h = typeof f.properties.hauteur === 'number' && f.properties.hauteur > 0 ? f.properties.hauteur : DEFAULT_HEIGHT;
+    for (const poly of polys) {
+      const ring = poly[0].map((c) => [c[0], c[1]] as Vec2);
+      const last = ring[ring.length - 1];
+      if (ring.length > 1 && last[0] === ring[0][0] && last[1] === ring[0][1]) ring.pop();
+      if (ring.length < 3) continue;
+      const cx = ring.reduce((a, p) => a + p[0], 0) / ring.length, cy = ring.reduce((a, p) => a + p[1], 0) / ring.length;
+      if (distToPolyline([cx, cy], axisL93) <= MAX_DIST) out.push({ footprint: ring, height: h });
+    }
+  }
+  return out;
+}

@@ -1,0 +1,11 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    { "type": "Feature", "geometry": { "type": "Polygon", "coordinates": [[[1010, 1010, 0], [1020, 1010, 0], [1020, 1020, 0], [1010, 1020, 0], [1010, 1010, 0]]] },
+      "properties": { "hauteur": null } },
+    { "type": "Feature", "geometry": { "type": "MultiPolygon", "coordinates": [[[[1050, 980], [1060, 980], [1060, 990], [1050, 980]]]] },
+      "properties": { "hauteur": 9.5 } },
+    { "type": "Feature", "geometry": { "type": "Polygon", "coordinates": [[[1000, 1400], [1010, 1400], [1010, 1410], [1000, 1400]]] },
+      "properties": { "hauteur": 12 } }
+  ]
+}
