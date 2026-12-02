@@ -1,0 +1,36 @@
+/** Berline sportive propulsion (valeurs du plan, unités SI sauf mention). */
+export const CAR = {
+  mass: 1300,
+  wheelbase: 2.6,
+  track: 1.55,
+  cgHeight: 0.5,
+  frontWeight: 0.52,
+  wheelRadius: 0.32,
+  wheelInertia: 1.2,
+  spring: { front: 35_000, rear: 38_000 },
+  damper: { front: 3_500, rear: 3_800 },
+  suspensionTravel: 0.15,
+  suspensionRest: 0.35,
+  antiRoll: { front: 15_000, rear: 10_000 },
+  maxSteer: (32 * Math.PI) / 180,
+  brakeTorque: 3_000,
+  brakeBiasFront: 0.6,
+  handbrakeTorque: 1_500,
+  CdA: 0.7,
+  rollingResistance: 0.012,
+  engine: {
+    inertia: 0.15,
+    idleRpm: 900,
+    redline: 7_000,
+    /** [tr/min, N·m] */
+    torqueCurve: [[1000, 200], [2000, 260], [3000, 300], [4000, 320], [5000, 320], [6000, 300], [7000, 270]] as [number, number][],
+    /** N·m par tr/min, gaz relâchés. */
+    engineBrake: 0.02,
+  },
+  gears: [3.6, 2.2, 1.5, 1.15, 0.92, 0.76],
+  reverseGear: 3.4,
+  finalDrive: 3.9,
+  clutchMaxTorque: 500,
+  lsd: { lockRatio: 0.4, preload: 50 },
+  autoShift: { upRpm: 6_500, downRpm: 3_000, delay: 0.2 },
+};
