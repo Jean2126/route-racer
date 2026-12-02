@@ -48,7 +48,8 @@ async function openCache(): Promise<Cache | null> {
 export async function ignFetch(url: string, kind: Kind, opts: IgnFetchOptions = {}): Promise<unknown> {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const sleep = opts.sleep ?? defaultSleep;
-  const cache = await openCache();
+  // Un fetchImpl injecté (mode démo, tests) ne doit pas polluer le cache des vraies données IGN.
+  const cache = opts.fetchImpl ? null : await openCache();
   const cached = await cache?.match(url);
   if (cached) return readBody(cached, kind);
 

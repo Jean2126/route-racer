@@ -3,7 +3,7 @@ import { buildCenterline } from '../../src/track/centerline';
 import type { RoadSegment } from '../../src/data/ign/roadSegments';
 
 const seg = (coords: [number, number][], p: Partial<RoadSegment> = {}): RoadSegment =>
-  ({ coords, z: null, width: 7, lanes: 2, nature: 'Route à 1 chaussée', position: 'sol', ...p });
+  ({ id: 's', coords, z: null, width: 7, lanes: 2, nature: 'Route à 1 chaussée', position: 'sol', ...p });
 const cl = buildCenterline([[0, 0], [100, 0]]);
 
 test('tronçon le plus proche, intersection perpendiculaire ignorée', () => {
@@ -65,4 +65,14 @@ test('altitude de la chaussée interpolée depuis la BD TOPO', () => {
   expect(a.roadZ[25]).toBeCloseTo(105, 6);
   const none = assignAttributes(cl, [seg([[0, 0], [100, 0]])]);
   expect(none.roadZ.every(Number.isNaN)).toBe(true);
+});
+
+test('tunnel : passage inférieur perpendiculaire ignoré, tunnel parallèle détecté, surface préférée', () => {
+  const under = assignAttributes(cl, [seg([[0, 0], [100, 0]]), seg([[50, -60], [50, 60]], { position: 'tunnel' })]);
+  expect(under.isTunnel.some(Boolean)).toBe(false);
+  const inside = assignAttributes(cl, [seg([[0, 0], [40, 0]]), seg([[40, 0], [70, 0]], { position: 'tunnel' }), seg([[70, 0], [100, 0]])]);
+  expect(inside.isTunnel[27]).toBe(true); // s = 54
+  expect(inside.isTunnel[5]).toBe(false);
+  const above = assignAttributes(cl, [seg([[0, 1], [100, 1]]), seg([[0, 0], [100, 0]], { position: 'tunnel' })]);
+  expect(above.isTunnel.some(Boolean)).toBe(false);
 });

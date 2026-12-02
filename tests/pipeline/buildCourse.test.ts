@@ -39,6 +39,13 @@ test('chaîne complète sur fixtures', async () => {
   expect(steps).toEqual(STEPS);
   for (let i = 1; i < progress.length; i++) expect(progress[i][1]).toBeGreaterThanOrEqual(progress[i - 1][1]);
   expect(progress[progress.length - 1][1]).toBe(1);
+  // BD TOPO interrogée par tuiles de 512 m du couloir, pas sur toute l'emprise
+  const wfs = urls.filter((u) => u.includes('wfs'));
+  expect(wfs.length).toBeGreaterThan(1);
+  for (const u of wfs) {
+    const [x0, y0, x1, y1] = decodeURIComponent(u).match(/BBOX=([^&]*)/)![1].split(',').map(Number);
+    expect(x1 - x0).toBe(512); expect(y1 - y0).toBe(512);
+  }
   // tuiles du couloir uniquement (± 250 m autour d'un itinéraire de ~700 m)
   expect(urls.filter((u) => u.includes('ELEVATION')).length).toBeLessThanOrEqual(12);
 });

@@ -6,6 +6,8 @@ import type { Centerline } from './centerline';
 import { assignAttributes } from './attributes';
 import { computeBank, fillGaps, filterProfile } from './profile';
 
+const BANK_DEM_TOLERANCE = 0.5;
+
 export type V3 = [number, number, number];
 export type TrackSample = {
   pos: V3; tangent: V3; right: V3;
@@ -31,7 +33,9 @@ export function buildTrackModel(cl: Centerline, segs: RoadSegment[], field: Elev
   const zRoad = zc.map((v, i) => (Number.isFinite(roadZ[i]) ? roadZ[i] : v + offsetFilled[i]));
   const z = filterProfile(cl.s, zRoad, isBridge);
   const spacing = cl.points.length > 1 ? cl.length / (cl.points.length - 1) : 2;
-  const bank = computeBank(zl, zr, width, isBridge, spacing);
+  // Le relief aux bords ne décrit la chaussée que si l'axe repose dessus (sinon talus : dévers nul).
+  const noBank = isBridge.map((b, i) => b || (Number.isFinite(roadZ[i]) && Math.abs(zc[i] - roadZ[i]) > BANK_DEM_TOLERANCE));
+  const bank = computeBank(zl, zr, width, noBank, spacing);
 
   const originL93 = cl.points[0];
   const frame = createLocalFrame(originL93);

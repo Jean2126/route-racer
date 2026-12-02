@@ -27,7 +27,7 @@ const DEADZONE = 0.03;
 const STEER_RATE = 2.5, STEER_RETURN = 4, PEDAL_RATE = 5, PEDAL_RELEASE = 10;
 const KEYS = {
   throttle: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  handbrake: ['Space'], shiftUp: ['KeyE'], shiftDown: ['KeyQ'], toggleAuto: ['KeyM'], camera: ['KeyC'], reset: ['KeyR'], pause: ['Escape'],
+  handbrake: ['Space'], shiftUp: ['KeyE'], shiftDown: ['KeyQ'], toggleAuto: ['KeyM', 'Semicolon'], camera: ['KeyC'], reset: ['KeyR'], pause: ['Escape'],
 };
 type EdgeAction = 'shiftUp' | 'shiftDown' | 'toggleAuto' | 'camera' | 'reset' | 'pause';
 
@@ -54,6 +54,21 @@ export class InputManager {
     let saved: Partial<GamepadMapping> = {};
     try { saved = JSON.parse(this.storage?.getItem(STORAGE_KEY) ?? '{}'); } catch { /* mapping corrompu : défaut */ }
     this.mapping = { ...DEFAULT_MAPPING, ...saved };
+  }
+
+  /** Action en cours d'affectation, ou null. */
+  get assigning(): keyof GamepadMapping | null { return this.assign?.action ?? null; }
+
+  resetMapping(): void {
+    this.mapping = { ...DEFAULT_MAPPING };
+    this.storage?.removeItem(STORAGE_KEY);
+  }
+
+  describe(action: keyof GamepadMapping): string {
+    const v = this.mapping[action];
+    if (v === null) return '—';
+    if (typeof v === 'number') return action === 'steerAxis' ? `Axe ${v}` : `Bouton ${v}`;
+    return v.type === 'axis' ? `Axe ${v.index}${v.invert ? ' (inversé)' : ''}` : `Bouton ${v.index}`;
   }
 
   /** La prochaine variation d'axe > 0,5 ou pression de bouton est affectée à l'action. */
@@ -123,5 +138,20 @@ export class InputManager {
     };
     this.prevEdges = edges;
     return frame;
+  }
+}
+
+type Edges = { shiftUp: boolean; shiftDown: boolean; toggleAuto: boolean };
+
+/** Garde les fronts (rapports, auto/manuel) jusqu'à ce qu'un pas de physique les consomme. */
+export class EdgeLatch {
+  private e: Edges = { shiftUp: false, shiftDown: false, toggleAuto: false };
+  add(f: Edges): void {
+    this.e = { shiftUp: this.e.shiftUp || f.shiftUp, shiftDown: this.e.shiftDown || f.shiftDown, toggleAuto: this.e.toggleAuto || f.toggleAuto };
+  }
+  take(): Edges {
+    const e = this.e;
+    this.e = { shiftUp: false, shiftDown: false, toggleAuto: false };
+    return e;
   }
 }

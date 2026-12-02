@@ -52,10 +52,12 @@ export class Vehicle {
   private readonly q = new Quaternion();
   private absFactor = [1, 1, 1, 1];
   private tcFactor = 1;
+  /** Premier pas après un reset : pas d'amortisseur (la compression précédente est inconnue). */
+  private justReset = true;
   /** Antipatinage et ABS actifs. */
   assists = true;
 
-  constructor(private readonly pw: PhysicsWorld, pos: [number, number, number], heading: number) {
+  constructor(private readonly pw: PhysicsWorld, pos: [number, number, number], heading: number, pitch = 0) {
     const R = pw.rapier, { x: hx, y: hy, z: hz } = BODY_HALF, m = CAR.mass;
     const L = hz * 2, H = hy * 2, Wd = hx * 2;
     this.body = pw.world.createRigidBody(
@@ -80,7 +82,7 @@ export class Vehicle {
     });
     // Avant du véhicule = −Z local, droite = +X.
     this.W = [mk(-t, -a, true, true), mk(t, -a, true, false), mk(-t, b, false, true), mk(t, b, false, false)];
-    this.reset(pos, heading);
+    this.reset(pos, heading, pitch);
   }
 
   get wheels(): readonly WheelState[] { return this.W; }
@@ -111,8 +113,10 @@ export class Vehicle {
     return { position: { x: p.x, y: p.y, z: p.z }, quaternion: { x: r.x, y: r.y, z: r.z, w: r.w } };
   }
 
-  reset(pos: [number, number, number], heading: number): void {
-    const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), heading);
+  /** @param pitch tangage (rad, positif = avant vers le haut), pour se poser dans l'axe de la pente. */
+  reset(pos: [number, number, number], heading: number, pitch = 0): void {
+    const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), heading)
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch));
     this.body.setTranslation({ x: pos[0], y: pos[1], z: pos[2] }, true);
     this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -120,6 +124,10 @@ export class Vehicle {
     for (const w of this.W) {
       w.slip.reset(); w.omega = 0; w.prevCompression = 0; w.compression = 0;
     }
+    this.powertrain.reset();
+    this.absFactor = [1, 1, 1, 1];
+    this.tcFactor = 1;
+    this.justReset = true;
   }
 
   step(input: DriverInput, dt: number): void {
@@ -159,12 +167,13 @@ export class Vehicle {
       w.contact = !!hit;
       w.compression = hit ? rayLen - hit.timeOfImpact : 0;
       const k = w.front ? CAR.spring.front : CAR.spring.rear, c = w.front ? CAR.damper.front : CAR.damper.rear;
-      const compVel = (w.compression - w.prevCompression) / dt;
+      const compVel = this.justReset ? 0 : (w.compression - w.prevCompression) / dt;
       w.prevCompression = w.compression;
       if (!hit) return 0;
       const over = Math.max(0, w.compression - CAR.suspensionTravel);
       return k * w.compression + c * compVel + BUMP_STOP_K * over;
     });
+    this.justReset = false;
     for (const [l, r, kar] of [[0, 1, CAR.antiRoll.front], [2, 3, CAR.antiRoll.rear]] as const) {
       if (!this.W[l].contact || !this.W[r].contact) continue;
       const f = kar * (this.W[l].compression - this.W[r].compression);

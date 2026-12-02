@@ -44,3 +44,17 @@ test('arrayBuffer', async () => {
   const buf = (await ignFetch('https://x/b', 'arrayBuffer', { fetchImpl })) as ArrayBuffer;
   expect(new Uint8Array(buf)).toEqual(new Uint8Array([1, 2, 3]));
 });
+
+test('fetchImpl injecté (démo, tests) : le cache des vraies données n\'est ni lu ni écrit', async () => {
+  const puts: string[] = [];
+  const fakeCache = { match: async () => new Response(JSON.stringify('depuis le cache')), put: async (u: string) => { puts.push(u); } };
+  (globalThis as Record<string, unknown>).caches = { open: async () => fakeCache };
+  try {
+    const fetchImpl = (async () => new Response(JSON.stringify('réseau'))) as typeof fetch;
+    expect(await ignFetch('https://x/cache', 'json', { fetchImpl })).toBe('réseau');
+    expect(puts).toEqual([]);
+    expect(await ignFetch('https://x/cache2', 'json')).toBe('depuis le cache'); // sans injection : cache utilisé
+  } finally {
+    delete (globalThis as Record<string, unknown>).caches;
+  }
+});

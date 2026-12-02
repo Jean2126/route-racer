@@ -4,7 +4,7 @@ export const ATTRIBUTION = '© IGN – BD TOPO, RGE ALTI, BD ORTHO';
 
 export type HudState = {
   speedKmh: number; gear: number; auto: boolean; rpm: number; redline: number;
-  elapsed: number; best: number | null; state: 'ready' | 'running' | 'finished'; fps: number;
+  elapsed: number; best: number | null; state: 'ready' | 'running' | 'finished'; fps: number; missedCheckpoint: boolean;
 };
 
 export function createHud(root: HTMLElement) {
@@ -25,7 +25,8 @@ export function createHud(root: HTMLElement) {
     update(s: HudState) {
       elapsed.textContent = formatTime(s.elapsed);
       best.textContent = s.best === null ? '' : `Meilleur : ${formatTime(s.best)}`;
-      msg.textContent = s.state === 'ready' ? 'Accélérez pour partir' : s.state === 'finished' ? 'Arrivée !' : '';
+      msg.textContent = s.state === 'ready' ? 'Accélérez pour partir' : s.state === 'finished' ? 'Arrivée !'
+        : s.missedCheckpoint ? 'Point de passage manqué — R pour y revenir' : '';
       bar.style.width = `${Math.min(100, (s.rpm / s.redline) * 100)}%`;
       bar.classList.toggle('hot', s.rpm > s.redline * 0.9);
       speed.textContent = String(Math.round(Math.abs(s.speedKmh)));

@@ -20,9 +20,15 @@ function getMapUrl(layer: string, format: string, t: BBox, px: number): string {
   );
 }
 
-/** 513 px pour 512 m : les pixels de bord sont partagés entre tuiles voisines. */
-export const elevationTileUrl = (tile: BBox, px = 513) =>
-  getMapUrl('ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES', 'image/x-bil;bits=32', tile, px);
+/**
+ * 513 px de 1 m : l'emprise WMS désigne les bords des pixels, on l'élargit d'un demi-pixel pour que
+ * les centres tombent sur minX…maxX. Les colonnes de bord sont alors les mêmes points pour deux tuiles voisines.
+ */
+export function elevationTileUrl(tile: BBox, px = 513): string {
+  const h = (tile.maxX - tile.minX) / (px - 1) / 2;
+  const padded = { minX: tile.minX - h, minY: tile.minY - h, maxX: tile.maxX + h, maxY: tile.maxY + h };
+  return getMapUrl('ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES', 'image/x-bil;bits=32', padded, px);
+}
 
 export const orthoTileUrl = (tile: BBox, px = 1024) =>
   getMapUrl('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg', tile, px);

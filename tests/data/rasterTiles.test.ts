@@ -11,7 +11,8 @@ test('tuiles alignées sur 512 m', () => {
 test('URL altitude', () => {
   const u = elevationTileUrl({ minX: 0, minY: 0, maxX: 512, maxY: 512 });
   expect(u.startsWith('https://data.geopf.fr/wms-r/wms?')).toBe(true);
-  expect(u).toContain('BBOX=0,0,512,512');
+  // centres de pixels sur les mètres entiers 0…512 : bords partagés entre tuiles voisines
+  expect(u).toContain('BBOX=-0.5,-0.5,512.5,512.5');
   expect(u).toContain('FORMAT=image/x-bil;bits=32');
   expect(u).toContain('LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES');
   expect(u).toContain('CRS=EPSG:2154');
@@ -20,6 +21,7 @@ test('URL altitude', () => {
 
 test('URL orthophoto', () => {
   const u = orthoTileUrl({ minX: 0, minY: 0, maxX: 512, maxY: 512 });
+  expect(u).toContain('BBOX=0,0,512,512');
   expect(u).toContain('LAYERS=ORTHOIMAGERY.ORTHOPHOTOS');
   expect(u).toContain('FORMAT=image/jpeg');
   expect(u).toContain('WIDTH=1024&HEIGHT=1024');

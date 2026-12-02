@@ -3,12 +3,13 @@ import { createLocalFrame, toL93 } from '../geo/projection';
 import type { IgnFetchOptions } from '../data/ign/http';
 import { ignFetch } from '../data/ign/http';
 import { fetchRoute } from '../data/ign/route';
-import { fetchRoadSegments, polylineLength, validateRoute, type RoadSegment } from '../data/ign/roadSegments';
+import { fetchRoadSegments, mergeById, validateRoute } from '../data/ign/roadSegments';
 import { decodeBil, elevationTileUrl, orthoTileUrl, tilesCovering, TILE_SIZE_M } from '../data/ign/rasterTiles';
 import { fetchBuildings } from '../data/ign/buildings';
 import { ElevationField } from '../terrain/elevationField';
 import { buildTerrainTile, CORRIDOR_HALF_WIDTH_M, trackLocator } from '../terrain/terrainTile';
 import { buildCenterline } from '../track/centerline';
+import { assignAttributes } from '../track/attributes';
 import { buildTrackModel, type TrackModel } from '../track/trackModel';
 import { buildRoadMesh } from '../mesh/roadMesh';
 import { buildBuildingMesh } from '../mesh/buildingMesh';
@@ -36,7 +37,6 @@ export const STEPS = [
   'Récupération des bâtiments',
   'Génération 3D',
 ];
-const SEGMENT_MATCH_M = 8;
 const ELEVATION_PX = 513;
 
 function distToPolyline(p: Vec2, pts: Vec2[]): number {
@@ -55,27 +55,12 @@ function bboxOf(pts: Vec2[], margin: number): BBox {
   return { minX: Math.min(...xs) - margin, minY: Math.min(...ys) - margin, maxX: Math.max(...xs) + margin, maxY: Math.max(...ys) + margin };
 }
 
-/** Milieu (en longueur) d'une polyligne. */
-function midpoint(pts: Vec2[]): Vec2 {
-  const half = polylineLength(pts) / 2;
-  let acc = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    if (acc + l >= half) {
-      const u = l ? (half - acc) / l : 0;
-      return [pts[i - 1][0] + u * (pts[i][0] - pts[i - 1][0]), pts[i - 1][1] + u * (pts[i][1] - pts[i - 1][1])];
-    }
-    acc += l;
-  }
-  return pts[0];
-}
-
-/** Tuiles de 512 m dont une partie est à ≤ 250 m de l'itinéraire. */
-function corridorTiles(route: Vec2[]): BBox[] {
+/** Tuiles de 512 m dont une partie peut être à ≤ margin de l'itinéraire. */
+function corridorTiles(route: Vec2[], margin = CORRIDOR_HALF_WIDTH_M): BBox[] {
   const halfDiag = (TILE_SIZE_M * Math.SQRT2) / 2;
-  return tilesCovering(bboxOf(route, CORRIDOR_HALF_WIDTH_M)).filter((t) => {
+  return tilesCovering(bboxOf(route, margin)).filter((t) => {
     const c: Vec2 = [(t.minX + t.maxX) / 2, (t.minY + t.maxY) / 2];
-    return distToPolyline(c, route) <= CORRIDOR_HALF_WIDTH_M + halfDiag;
+    return distToPolyline(c, route) <= margin + halfDiag;
   });
 }
 
@@ -85,13 +70,16 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
 
   report(0);
   const route = await fetchRoute(points, opts);
-  validateRoute(route.distance, []);
+  validateRoute(route.distance, 0);
   const routeL93 = route.coords.map(toL93);
 
   report(1);
-  const segments = await fetchRoadSegments(bboxOf(routeL93, 50), opts);
-  const onRoute: RoadSegment[] = segments.filter((s) => s.coords.length > 1 && distToPolyline(midpoint(s.coords), routeL93) <= SEGMENT_MATCH_M);
-  validateRoute(route.distance, onRoute);
+  // Requêtes WFS par tuile du couloir, en parallèle : une emprise globale exploserait en ville.
+  const segments = mergeById(await Promise.all(corridorTiles(routeL93, 50).map((b) => fetchRoadSegments(b, opts))));
+  const centerline = buildCenterline(routeL93);
+  const { isTunnel } = assignAttributes(centerline, segments);
+  const spacing = centerline.points.length > 1 ? centerline.length / (centerline.points.length - 1) : 0;
+  validateRoute(route.distance, isTunnel.filter(Boolean).length * spacing);
 
   report(2);
   const tiles = corridorTiles(routeL93);
@@ -104,7 +92,7 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
       report(2, ++done / tiles.length);
     }),
   );
-  const track = buildTrackModel(buildCenterline(routeL93), segments, field);
+  const track = buildTrackModel(centerline, segments, field);
 
   report(3);
   done = 0;
@@ -117,7 +105,7 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
   );
 
   report(4);
-  const buildings = await fetchBuildings(bboxOf(routeL93, 150), routeL93, opts);
+  const buildings = mergeById(await Promise.all(corridorTiles(routeL93, 150).map((b) => fetchBuildings(b, routeL93, opts))));
 
   report(5);
   const frame = createLocalFrame(track.originL93);

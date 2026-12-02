@@ -35,3 +35,8 @@ button:disabled { opacity: .45; cursor: default; }
 .pause { top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 10px; width: 260px; text-align: center; }
 .help { left: 16px; top: 16px; font-size: 13px; line-height: 1.5; color: #c9d1d9; }
 [hidden] { display: none !important; }
+.pad-row { margin-top: 10px; }
+.pad-settings { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 440px; }
+.pad-settings table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; }
+.pad-settings td { padding: 4px 6px; border-bottom: 1px solid #39424c; }
+.pad-status { font-size: 13px; color: #c9d1d9; }

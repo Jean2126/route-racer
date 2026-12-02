@@ -1,8 +1,13 @@
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+// MapLibre déduit l'adresse de son worker de celle de son module, que Vite modifie : on la fournit regroupée.
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 import type { LngLat } from '../geo/types';
 import { fetchRoute } from '../data/ign/route';
 import { ROUTE_MAX_LENGTH_M } from '../data/ign/roadSegments';
+import { openGamepadSettings } from './gamepadSettings';
 
 const PLAN_IGN =
   'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2' +
@@ -16,6 +21,7 @@ export function mountMapSelect(el: HTMLElement, onConfirm: (points: LngLat[]) =>
       <div class="info">Aucun point</div>
       <div class="buttons"><button class="undo">Annuler le dernier point</button><button class="clear">Effacer</button>
       <button class="go primary" disabled>Générer</button></div>
+      <div class="buttons pad-row"><button class="pad">Manette / volant…</button></div>
     </div>`;
   const map = new maplibregl.Map({
     container: el.querySelector('.map') as HTMLElement,
@@ -74,6 +80,7 @@ export function mountMapSelect(el: HTMLElement, onConfirm: (points: LngLat[]) =>
   (el.querySelector('.undo') as HTMLElement).onclick = () => { points.pop(); markers.pop()?.remove(); void refresh(); };
   (el.querySelector('.clear') as HTMLElement).onclick = () => { points.length = 0; markers.splice(0).forEach((m) => m.remove()); void refresh(); };
   go.onclick = () => onConfirm([...points]);
+  (el.querySelector('.pad') as HTMLElement).onclick = () => openGamepadSettings(el);
 
   return { dispose() { map.remove(); el.innerHTML = ''; } };
 }

@@ -4,6 +4,7 @@ class MemStorage {
   m = new Map<string, string>();
   getItem(k: string) { return this.m.get(k) ?? null; }
   setItem(k: string, v: string) { this.m.set(k, v); }
+  removeItem(k: string) { this.m.delete(k); }
 }
 const key = (type: string, code: string) => Object.assign(new Event(type), { code });
 type Pad = { axes: number[]; buttons: { value: number; pressed: boolean }[]; connected: boolean };
@@ -93,4 +94,41 @@ test('affectation d\'un bouton et rechargement', () => {
   const im2 = new InputManager(new EventTarget(), () => [], storage as unknown as Storage);
   expect(im2.mapping.handbrake).toBe(2);
   expect(DEFAULT_MAPPING.handbrake).toBe(0);
+});
+
+import { EdgeLatch } from '../../src/input/input';
+
+test('touche M en AZERTY (code Semicolon) bascule auto/manuel', () => {
+  const { target, im } = setup();
+  target.dispatchEvent(key('keydown', 'Semicolon'));
+  expect(im.poll(0.01, 0).toggleAuto).toBe(true);
+});
+
+test('EdgeLatch : un front survit à une image sans pas de physique', () => {
+  const l = new EdgeLatch();
+  l.add({ shiftUp: true, shiftDown: false, toggleAuto: false });
+  l.add({ shiftUp: false, shiftDown: false, toggleAuto: false }); // image suivante
+  expect(l.take()).toEqual({ shiftUp: true, shiftDown: false, toggleAuto: false });
+  expect(l.take()).toEqual({ shiftUp: false, shiftDown: false, toggleAuto: false });
+});
+
+test('affectation de l\'axe de direction, puis réinitialisation', () => {
+  const p = pad();
+  const { im, storage } = setup(p);
+  im.startAssign('steerAxis', () => {});
+  im.poll(0.01, 0);
+  p.axes[2] = 0.9;
+  im.poll(0.01, 0);
+  expect(im.mapping.steerAxis).toBe(2);
+  expect(im.assigning).toBeNull();
+  im.resetMapping();
+  expect(im.mapping).toEqual(DEFAULT_MAPPING);
+  expect(storage.getItem('rr.gamepadMapping')).toBeNull();
+});
+
+test('describe : libellés lisibles des affectations', () => {
+  const { im } = setup(pad());
+  expect(im.describe('throttle')).toBe('Bouton 7');
+  expect(im.describe('steerAxis')).toBe('Axe 0');
+  expect(im.describe('clutch')).toBe('—');
 });

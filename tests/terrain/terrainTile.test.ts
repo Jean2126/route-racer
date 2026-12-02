@@ -25,8 +25,9 @@ test('grille 129×129 raccordée à la route', () => {
   expect(h(64, 50)).toBeCloseTo(99.7, 5); // sous l'axe (ligne 64 = y 256)
   expect(h(59, 50)).toBeCloseTo(103, 5); // 20 m au nord
   expect(h(0, 0)).toBeCloseTo(103, 5);
-  const blend = h(63, 50); // 4 m de l'axe, w/2 + 0,5 = 3,5 → mélange
-  expect(blend).toBeGreaterThan(99.85); expect(blend).toBeLessThan(103);
+  // 4 m de l'axe : à moins d'une diagonale de maille du bord → maintenu sous la chaussée
+  expect(h(63, 50)).toBeCloseTo(99.7, 4);
+  expect(h(61, 50)).toBeCloseTo(103, 4); // 12 m : terrain d'origine
   // ligne 0 = nord : position Z locale = −(512 − 256)
   expect(t.mesh.positions[2]).toBeCloseTo(-256, 5);
   expect(t.mesh.positions[1]).toBeCloseTo(h(0, 0), 5);
@@ -42,3 +43,30 @@ test('pont : terrain non raccordé', () => {
   const t = buildTerrainTile(tile, flatField(80), straightTrack(512, 6, 0, 100, { isBridge: true }), frame);
   expect(t.heights[64 * 129 + 50]).toBeCloseTo(80, 5);
 });
+
+/** Hauteur de la surface du terrain en (x, z) locaux, avec la même triangulation que le maillage. */
+function surfaceAt(t: { heights: Float32Array; nx: number }, x: number, z: number) {
+  const fc = x / 4, fr = (z + 256) / 4; // tuile 0…512, origine locale [0, 256] → nœud (0,0) en x = 0, z = −256
+  const c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, H = (rr: number, cc: number) => t.heights[rr * t.nx + cc];
+  // triangles (a, a+nx, a+1) et (a+1, a+nx, a+nx+1)
+  return u + v <= 1 ? H(r, c) + u * (H(r, c + 1) - H(r, c)) + v * (H(r + 1, c) - H(r, c))
+    : H(r + 1, c + 1) + (1 - u) * (H(r + 1, c) - H(r + 1, c + 1)) + (1 - v) * (H(r, c + 1) - H(r + 1, c + 1));
+}
+
+for (const deg of [0, 17]) {
+  test(`déblai (relief 1,5 m au-dessus de la route, axe à ${deg}°) : le terrain ne dépasse jamais du bitume`, () => {
+    const a = (deg * Math.PI) / 180, dir: [number, number, number] = [Math.cos(a), 0, Math.sin(a)];
+    const samples = [];
+    for (let s = 0; s <= 400; s += 2)
+      samples.push({ pos: [20 + dir[0] * s, 100, dir[2] * s] as [number, number, number], tangent: dir, right: [-dir[2], 0, dir[0]] as [number, number, number], width: 5.5, bank: 0, s, lanes: 2, isBridge: false });
+    const track = { samples, length: 400, bbox: tile, originL93: [0, 256] as [number, number] };
+    const t = buildTerrainTile(tile, flatField(101.5), track, frame);
+    let worst = -Infinity;
+    for (let s = 10; s <= 390; s += 0.7)
+      for (let l = -2.75; l <= 2.75; l += 0.25) {
+        const x = 20 + dir[0] * s - dir[2] * l, z = dir[2] * s + dir[0] * l;
+        worst = Math.max(worst, surfaceAt(t, x, z) - 100);
+      }
+    expect(worst).toBeLessThan(-0.05);
+  });
+}

@@ -112,3 +112,25 @@ test('reset : position, cap, vitesse nulle', async () => {
   expect(q.x).toBeLessThan(10 - 1); // cap π/2 : avant = −X
   expect(Math.abs(q.z - 10)).toBeLessThan(0.5);
 });
+
+test('reset : transmission et aides remises à zéro', async () => {
+  const { pw, v } = await setup();
+  v.powertrain.gear = 5;
+  v.reset([0, 0.8, 0], 0);
+  expect(v.powertrain.gear).toBe(1);
+  expect((v as unknown as { tcFactor: number }).tcFactor).toBe(1);
+});
+
+test('reset sur pente de 20 % avec tangage : pas de projection', async () => {
+  const pw = await createPhysicsWorld();
+  pw.addTrimesh(ground(0.2), 1);
+  // cap 0 = vers −Z = montée (y = −0,2·z) ; tangage = atan(0,2)
+  const v = new Vehicle(pw, [0, 0.5, 0], 0, Math.atan(0.2));
+  let maxY = -Infinity;
+  run(pw, v, 3, () => ({ ...idle, brake: 1 }), () => { maxY = Math.max(maxY, v.chassisTransform().position.y); });
+  expect(maxY).toBeLessThan(0.5 + 0.1);
+  v.reset([0, 0.5, 0], 0, Math.atan(0.2));
+  maxY = -Infinity;
+  run(pw, v, 3, () => ({ ...idle, brake: 1 }), () => { maxY = Math.max(maxY, v.chassisTransform().position.y); });
+  expect(maxY).toBeLessThan(0.5 + 0.1);
+});

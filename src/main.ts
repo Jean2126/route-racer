@@ -5,7 +5,7 @@ import { RouteRejected } from './data/ign/roadSegments';
 import { createPhysicsWorld, PHYSICS_DT } from './physics/world';
 import { Vehicle, headingFromDirection } from './physics/vehicle';
 import { CAR } from './physics/carParams';
-import { InputManager } from './input/input';
+import { EdgeLatch, InputManager } from './input/input';
 import { Race } from './game/race';
 import { createScene, createCarModel } from './render/scene';
 import { CameraRig } from './render/cameras';
@@ -51,8 +51,10 @@ async function play(course: Course): Promise<void> {
   const S = course.track.samples, start = S[Math.min(3, S.length - 1)];
   const startPos = (): [number, number, number] => [start.pos[0], start.pos[1] + 0.5, start.pos[2]];
   const startHeading = headingFromDirection(start.tangent[0], start.tangent[2]);
-  const vehicle = new Vehicle(pw, startPos(), startHeading);
+  const startPitch = Math.asin(Math.max(-1, Math.min(1, start.tangent[1])));
+  const vehicle = new Vehicle(pw, startPos(), startHeading, startPitch);
   const input = new InputManager(window);
+  const edges = new EdgeLatch();
   let race = new Race(course.track, course.routeKey, localStorage);
   const rig = new CameraRig(view.camera);
   const car = createCarModel();
@@ -71,7 +73,7 @@ async function play(course: Course): Promise<void> {
   container.appendChild(pause);
   let paused = false, running = true;
   const setPaused = (p: boolean) => { paused = p; pause.hidden = !p; };
-  const restart = () => { vehicle.reset(startPos(), startHeading); race = new Race(course.track, course.routeKey, localStorage); setPaused(false); };
+  const restart = () => { vehicle.reset(startPos(), startHeading, startPitch); race = new Race(course.track, course.routeKey, localStorage); setPaused(false); };
   (pause.querySelector('.resume') as HTMLElement).onclick = () => setPaused(false);
   (pause.querySelector('.restart') as HTMLElement).onclick = restart;
   (pause.querySelector('.change') as HTMLElement).onclick = () => {
@@ -93,14 +95,11 @@ async function play(course: Course): Promise<void> {
       if (inp.camera) rig.toggle();
       if (inp.reset || race.needsRespawn) {
         const r = race.respawnPoint();
-        vehicle.reset(r.pos, r.heading);
+        vehicle.reset(r.pos, r.heading, r.pitch);
         race.respawned();
       }
-      let first = true;
-      const steps = pw.advance(dt, (h) => {
-        vehicle.step(first ? inp : { ...inp, shiftUp: false, shiftDown: false, toggleAuto: false }, h);
-        first = false;
-      });
+      edges.add(inp);
+      const steps = pw.advance(dt, (h) => vehicle.step({ ...inp, ...edges.take() }, h));
       const tr = vehicle.chassisTransform();
       race.update([tr.position.x, tr.position.y, tr.position.z], vehicle.speed, steps * PHYSICS_DT);
     }
@@ -116,7 +115,7 @@ async function play(course: Course): Promise<void> {
     view.followSun(tr.position.x, tr.position.y, tr.position.z);
     hud.update({
       speedKmh: vehicle.speed * 3.6, gear: vehicle.powertrain.gear, auto: vehicle.powertrain.auto,
-      rpm: vehicle.powertrain.rpm, redline: CAR.engine.redline, elapsed: race.elapsed, best: race.bestTime, state: race.state, fps,
+      rpm: vehicle.powertrain.rpm, redline: CAR.engine.redline, elapsed: race.elapsed, best: race.bestTime, state: race.state, fps, missedCheckpoint: race.missedCheckpoint,
     });
     view.renderer.render(view.scene, view.camera);
     requestAnimationFrame(frame);

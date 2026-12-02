@@ -29,6 +29,16 @@ export class Powertrain {
   /** Délai minimal entre deux décisions de la boîte auto (s). */
   private autoHold = 0;
 
+  /** Retour à l'état de départ : 1re, ralenti, aucun passage ni délai en cours. */
+  reset(): void {
+    this.gear = 1;
+    this.omega = E.idleRpm / RPM;
+    this.pendingGear = null;
+    this.shiftTimer = 0;
+    this.autoHold = 0;
+    this.lastDriveTorque = 0;
+  }
+
   get rpm(): number { return this.omega * RPM; }
   set rpm(v: number) { this.omega = v / RPM; }
   get shifting(): boolean { return this.pendingGear !== null; }

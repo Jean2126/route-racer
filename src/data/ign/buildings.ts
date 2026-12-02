@@ -1,8 +1,9 @@
 import type { BBox, Vec2 } from '../../geo/types';
 import type { IgnFetchOptions } from './http';
 import { fetchAllFeatures } from './wfs';
+import { featureId } from './roadSegments';
 
-export type Building = { footprint: Vec2[]; height: number };
+export type Building = { id: string; footprint: Vec2[]; height: number };
 const DEFAULT_HEIGHT = 6;
 const MAX_DIST = 150;
 
@@ -25,14 +26,14 @@ export async function fetchBuildings(bbox: BBox, axisL93: Vec2[], opts?: IgnFetc
     if (!f.geometry) continue;
     const polys = (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates]) as number[][][][];
     const h = typeof f.properties.hauteur === 'number' && f.properties.hauteur > 0 ? f.properties.hauteur : DEFAULT_HEIGHT;
-    for (const poly of polys) {
+    polys.forEach((poly, k) => {
       const ring = poly[0].map((c) => [c[0], c[1]] as Vec2);
       const last = ring[ring.length - 1];
       if (ring.length > 1 && last[0] === ring[0][0] && last[1] === ring[0][1]) ring.pop();
-      if (ring.length < 3) continue;
+      if (ring.length < 3) return;
       const cx = ring.reduce((a, p) => a + p[0], 0) / ring.length, cy = ring.reduce((a, p) => a + p[1], 0) / ring.length;
-      if (distToPolyline([cx, cy], axisL93) <= MAX_DIST) out.push({ footprint: ring, height: h });
-    }
+      if (distToPolyline([cx, cy], axisL93) <= MAX_DIST) out.push({ id: `${featureId(f.properties, poly)}#${k}`, footprint: ring, height: h });
+    });
   }
   return out;
 }

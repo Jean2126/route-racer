@@ -7,6 +7,8 @@ const MIN_COS = Math.cos((30 * Math.PI) / 180);
 const CELL = 20;
 const WIDTH_SMOOTH_M = 20;
 const FALLBACK_WIDTH = 5.5;
+/** Pénalité (m) d'un tronçon en tunnel : une route de surface superposée l'emporte. */
+const TUNNEL_PENALTY = 3;
 
 type Piece = { a: Vec2; b: Vec2; za: number; zb: number; seg: RoadSegment };
 
@@ -33,12 +35,14 @@ function buildIndex(segs: RoadSegment[]) {
 }
 
 function nearest(p: Vec2, t: Vec2, pieces: Piece[]): { seg: RoadSegment; z: number } | null {
-  let best: { seg: RoadSegment; z: number } | null = null, bestD = MAX_DIST;
+  let best: { seg: RoadSegment; z: number } | null = null, bestD = Infinity;
   for (const { a, b, za, zb, seg } of pieces) {
     const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
     if (l === 0 || Math.abs((dx * t[0] + dy * t[1]) / l) < MIN_COS) continue;
     const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (l * l)));
-    const d = Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy);
+    const dist = Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy);
+    if (dist > MAX_DIST) continue;
+    const d = dist + (seg.position === 'tunnel' ? TUNNEL_PENALTY : 0);
     if (d <= bestD) { bestD = d; best = { seg, z: za + (zb - za) * u }; }
   }
   return best;
@@ -69,7 +73,7 @@ function movingAverage(v: number[], half: number): number[] {
 
 export function assignAttributes(
   cl: Centerline, segs: RoadSegment[],
-): { width: number[]; isBridge: boolean[]; lanes: number[]; roadZ: number[] } {
+): { width: number[]; isBridge: boolean[]; isTunnel: boolean[]; lanes: number[]; roadZ: number[] } {
   const lookup = buildIndex(segs);
   const hits = cl.points.map((p, i) => nearest(p, cl.tangents[i], lookup(p)));
   const matched = hits.map((h) => h?.seg ?? null);
@@ -82,5 +86,6 @@ export function assignAttributes(
     2,
   );
   const isBridge = matched.map((m) => m?.position === 'pont');
-  return { width, isBridge, lanes, roadZ };
+  const isTunnel = matched.map((m) => m?.position === 'tunnel');
+  return { width, isBridge, isTunnel, lanes, roadZ };
 }

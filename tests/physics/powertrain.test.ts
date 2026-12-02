@@ -79,3 +79,14 @@ test('séquence des rapports R ↔ N ↔ 1', () => {
   p.shiftDown(); for (let i = 0; i < 60; i++) p.step(0, null, 0, 0, DT);
   expect(p.gear).toBe(-1);
 });
+
+test('reset : 1re, ralenti, aucun passage en cours', () => {
+  const p = new Powertrain(); p.gear = 6; p.rpm = 5000; p.shiftDown();
+  p.reset();
+  expect(p.gear).toBe(1); expect(p.rpm).toBeCloseTo(900, 6); expect(p.shifting).toBe(false);
+  p.rpm = 6600; p.step(1, null, 60, 60, 1 / 240); // pas de délai d'1 s hérité
+  p.reset(); p.rpm = 6600;
+  const w = (6600 * 2 * Math.PI) / 60 / (3.6 * 3.9);
+  p.step(1, null, w, w, 1 / 240);
+  expect(p.shifting).toBe(true);
+});

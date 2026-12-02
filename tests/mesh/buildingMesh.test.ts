@@ -31,7 +31,7 @@ for (const [name, ring] of [
 ] as const) {
   test(`carré 10 m ${name} : toit à min(sol) + 6, normales extérieures`, () => {
     const frame = createLocalFrame([0, 0]);
-    const m = buildBuildingMesh([{ footprint: ring.map((p) => [p[0], p[1]] as [number, number]), height: 6 }], slopeField(), frame);
+    const m = buildBuildingMesh([{ id: 'b', footprint: ring.map((p) => [p[0], p[1]] as [number, number]), height: 6 }], slopeField(), frame);
     let maxY = -Infinity, minY = Infinity;
     for (let i = 1; i < m.positions.length; i += 3) { maxY = Math.max(maxY, m.positions[i]); minY = Math.min(minY, m.positions[i]); }
     expect(minY).toBeCloseTo(60, 4);
@@ -47,6 +47,6 @@ for (const [name, ring] of [
 }
 
 test('bâtiment hors relief ignoré', () => {
-  const m = buildBuildingMesh([{ footprint: [[900, 900], [910, 900], [910, 910]], height: 6 }], slopeField(), createLocalFrame([0, 0]));
+  const m = buildBuildingMesh([{ id: 'b', footprint: [[900, 900], [910, 900], [910, 910]], height: 6 }], slopeField(), createLocalFrame([0, 0]));
   expect(m.positions.length).toBe(0);
 });

@@ -10,6 +10,8 @@ const OFFROAD_DELAY = 3;
 const START_DISTANCE = 0.5;
 const FINISH_MARGIN = 2;
 const SPAWN_HEIGHT = 0.5;
+/** Repositionnement avant un point de passage manqué (m). */
+const CHECKPOINT_BACKOFF = 10;
 
 export type TrackPosition = { index: number; s: number; lateral: number };
 
@@ -53,10 +55,12 @@ export class Race {
   elapsed = 0;
   bestTime: number | null;
   needsRespawn = false;
+  /** Le prochain point de passage a été dépassé sans être franchi (saut, raccourci). */
+  missedCheckpoint = false;
   /** Dernière progression connue (m). */
   s = 0;
   private hint = 0;
-  private startPos: V3 | null = null;
+  private startS: number | null = null;
   private checkpoints: number[];
   private nextCheckpoint = 0;
   private offroadTime = 0;
@@ -79,15 +83,16 @@ export class Race {
     this.s = p.s;
 
     if (this.state === 'ready') {
-      if (!this.startPos) this.startPos = [...pos];
-      const sp = this.startPos;
-      if (Math.hypot(pos[0] - sp[0], pos[1] - sp[1], pos[2] - sp[2]) >= START_DISTANCE) this.state = 'running';
+      // Départ sur la progression le long de la route (un rebond ou un glissement latéral ne compte pas).
+      if (this.startS === null) this.startS = p.s;
+      if (p.s - this.startS >= START_DISTANCE) this.state = 'running';
     } else {
       this.elapsed += dt;
     }
 
     const cp = this.checkpoints[this.nextCheckpoint];
     if (cp !== undefined && prevS < cp && p.s >= cp && p.s - prevS < MAX_STEP_S) this.nextCheckpoint++;
+    else if (cp !== undefined && this.state === 'running' && p.s > cp + MAX_STEP_S) this.missedCheckpoint = true;
 
     const half = this.track.samples[p.index].width / 2;
     if (Math.abs(p.lateral) <= half) this.lastValidIndex = p.index;
@@ -103,18 +108,31 @@ export class Race {
     }
   }
 
-  respawnPoint(): { pos: V3; heading: number } {
-    const sm = this.track.samples[this.lastValidIndex];
+  private respawnIndex(): number {
+    if (!this.missedCheckpoint) return this.lastValidIndex;
+    const target = this.checkpoints[this.nextCheckpoint] - CHECKPOINT_BACKOFF;
+    const S = this.track.samples;
+    let i = 0;
+    while (i < S.length - 1 && S[i + 1].s <= target) i++;
+    return i;
+  }
+
+  respawnPoint(): { pos: V3; heading: number; pitch: number } {
+    const sm = this.track.samples[this.respawnIndex()];
     return {
       pos: [sm.pos[0], sm.pos[1] + SPAWN_HEIGHT, sm.pos[2]],
       heading: headingFromDirection(sm.tangent[0], sm.tangent[2]),
+      pitch: Math.asin(Math.max(-1, Math.min(1, sm.tangent[1]))),
     };
   }
 
   respawned(): void {
+    const i = this.respawnIndex();
     this.needsRespawn = false;
+    this.missedCheckpoint = false;
     this.offroadTime = 0;
-    this.hint = this.lastValidIndex;
-    this.s = this.track.samples[this.lastValidIndex].s;
+    this.lastValidIndex = i;
+    this.hint = i;
+    this.s = this.track.samples[i].s;
   }
 }

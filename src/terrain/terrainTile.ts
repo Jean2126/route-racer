@@ -8,6 +8,8 @@ export const TERRAIN_CELL_M = 4;
 export const CORRIDOR_HALF_WIDTH_M = 250;
 const CARVE = 0.3, EDGE_DROP = 0.15, SHOULDER = 0.5, BLEND = 5.5;
 const CELL = 16;
+/** Tout nœud à moins d'une diagonale de maille du bord de chaussée reste sous la route : aucun triangle ne la traverse. */
+const CLAMP_REACH = SHOULDER + TERRAIN_CELL_M * Math.SQRT2 + 0.1;
 
 type Hit = { d: number; roadY: number; halfW: number; bridge: boolean };
 
@@ -91,6 +93,7 @@ export function buildTerrainTile(tile: BBox, field: ElevationField, track: Track
       const t = (hit.d - inner) / BLEND;
       heights[i] = (hit.roadY - EDGE_DROP) * (1 - t) + heights[i] * t;
     }
+    if (hit.d <= hit.halfW + CLAMP_REACH) heights[i] = Math.min(heights[i], hit.roadY - CARVE);
   }
 
   const mb = new MeshBuilder();
