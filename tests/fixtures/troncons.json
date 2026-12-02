@@ -1,0 +1,14 @@
+{
+  "type": "FeatureCollection",
+  "numberReturned": 4,
+  "features": [
+    { "type": "Feature", "geometry": { "type": "LineString", "coordinates": [[100, 0, 210.5], [200, 0, 212.0]] },
+      "properties": { "nature": "Route à 1 chaussée", "largeur_de_chaussee": 6.5, "nombre_de_voies": 2, "position_par_rapport_au_sol": "0" } },
+    { "type": "Feature", "geometry": { "type": "LineString", "coordinates": [[200, 0, 212], [300, 0, 214]] },
+      "properties": { "nature": "Route à 1 chaussée", "largeur_de_chaussee": null, "nombre_de_voies": 2, "position_par_rapport_au_sol": "0" } },
+    { "type": "Feature", "geometry": { "type": "LineString", "coordinates": [[300, 0, 214], [360, 0, 214]] },
+      "properties": { "nature": "Route à 1 chaussée", "largeur_de_chaussee": 0, "nombre_de_voies": null, "position_par_rapport_au_sol": "1" } },
+    { "type": "Feature", "geometry": { "type": "LineString", "coordinates": [[360, 0, 214], [390, 0, 214]] },
+      "properties": { "nature": "Route à 1 chaussée", "largeur_de_chaussee": 6, "nombre_de_voies": 2, "position_par_rapport_au_sol": "-1" } }
+  ]
+}

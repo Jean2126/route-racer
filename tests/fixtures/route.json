@@ -1,0 +1,9 @@
+{
+  "resource": "bdtopo-osrm",
+  "distance": 1834.2,
+  "duration": 2.1,
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [[5.7201, 45.1902], [5.7215, 45.1911], [5.7230, 45.1925], [5.7244, 45.1931], [5.7261, 45.1946]]
+  }
+}
