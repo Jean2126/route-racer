@@ -1,6 +1,6 @@
 import {
-  AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group,
-  HemisphereLight, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Texture, WebGLRenderer,
+  BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
+  Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Texture, WebGLRenderer,
 } from 'three';
 import type { Course } from '../pipeline/buildCourse';
 import { fromL93 } from '../geo/projection';
@@ -8,7 +8,7 @@ import { setupLighting } from './lighting';
 import { createTrees } from './trees';
 import { createGroundMaterial } from './groundMaterial';
 import { buildRoadSurfaces } from '../mesh/roadSurfaces';
-import { asphaltTextures, gravelTexture } from './textures';
+import { asphaltTextures, facadeTexture, gravelTexture, plainWallTexture } from './textures';
 import type { MeshData } from '../mesh/meshData';
 import type { TrackModel } from '../track/trackModel';
 import { MeshBuilder } from '../mesh/meshData';
@@ -37,6 +37,39 @@ export function buildCenterLine(track: TrackModel): MeshData {
     mb.tri(al, ar, bl); mb.tri(ar, br, bl);
   }
   return mb.build();
+}
+
+/** Couleur de chaque toit : photo aérienne au centroïde du bâtiment (tuile réduite à 256 px). */
+function roofColors(B: Course['buildings'], tiles: Course['terrainTiles'], textures: (Texture | null)[]): Float32BufferAttribute {
+  const small = tiles.map((t, i) => {
+    const img = textures[i]?.image as ImageBitmap | undefined;
+    if (!img) return null;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 256;
+    const ctx = cv.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0, 256, 256);
+    return ctx.getImageData(0, 0, 256, 256).data; // image retournée (flipY) : ligne 0 = sud
+  });
+  const perBuilding = new Map<number, [number, number, number]>();
+  const colorOf = (k: number): [number, number, number] => {
+    const known = perBuilding.get(k);
+    if (known) return known;
+    const x = B.centroids[k * 2], y = B.centroids[k * 2 + 1];
+    let c: [number, number, number] = [0.45, 0.25, 0.2];
+    tiles.forEach((t, i) => {
+      const d = small[i];
+      if (!d || x < t.tile.minX || x >= t.tile.maxX || y < t.tile.minY || y >= t.tile.maxY) return;
+      const px = Math.floor(((x - t.tile.minX) / (t.tile.maxX - t.tile.minX)) * 255), py = Math.floor(((y - t.tile.minY) / (t.tile.maxY - t.tile.minY)) * 255);
+      const j = (py * 256 + px) * 4;
+      // sRGB → linéaire, légèrement assombri et saturé (la photo est prise d'avion, éclairée de haut).
+      c = [d[j], d[j + 1], d[j + 2]].map((v) => Math.pow(v / 255, 2.2) * 0.85) as [number, number, number];
+    });
+    perBuilding.set(k, c);
+    return c;
+  };
+  const a = new Float32Array(B.roofOwner.length * 3);
+  B.roofOwner.forEach((k, i) => a.set(colorOf(k), i * 3));
+  return new Float32BufferAttribute(a, 3);
 }
 
 async function blobTexture(blob: Blob): Promise<Texture> {
@@ -88,11 +121,17 @@ export async function createScene(course: Course, container: HTMLElement) {
   const rails = new Mesh(toGeometry(surf.rails), new MeshStandardMaterial({ color: '#b9bec4', metalness: 0.8, roughness: 0.35, side: DoubleSide }));
   for (const m of [road, shoulders, line]) m.receiveShadow = true;
   rails.castShadow = true;
-  const buildings = new Mesh(toGeometry(course.buildings), new MeshStandardMaterial({ color: '#d9d4cc', roughness: 0.85 }));
-  buildings.castShadow = true; buildings.receiveShadow = true;
+  const B = course.buildings;
+  const facades = new Mesh(toGeometry(B.facades), new MeshStandardMaterial({ map: facadeTexture(), roughness: 0.9 }));
+  const plainWalls = new Mesh(toGeometry(B.plain), new MeshStandardMaterial({ map: plainWallTexture(), roughness: 0.9 }));
+  const roofGeo = toGeometry(B.roofs);
+  const roofs = new Mesh(roofGeo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+  const buildings = new Group();
+  for (const m of [facades, plainWalls, roofs]) { m.castShadow = true; m.receiveShadow = true; buildings.add(m); }
   scene.add(road, shoulders, line, rails, buildings, createTrees(course.trees));
 
   const textures = await Promise.all(course.terrainTiles.map((t) => blobTexture(t.ortho).catch(() => null)));
+  roofGeo.setAttribute('color', roofColors(B, course.terrainTiles, textures));
   course.terrainTiles.forEach((t, i) => {
     const m = new Mesh(toGeometry(t.mesh), createGroundMaterial(textures[i]));
     m.receiveShadow = true;

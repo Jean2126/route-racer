@@ -13,7 +13,7 @@ test.skipIf(!process.env.RR_NETWORK)('tronçon réel : profil plausible, voiture
   const c = await buildCourse([[6.0335, 45.0601], [6.0545, 45.0705]], () => {});
   const S = c.track.samples;
   expect(c.track.length).toBeGreaterThan(5000);
-  expect(c.buildings.indices.length).toBeGreaterThan(0);
+  expect(c.buildings.roofs.indices.length).toBeGreaterThan(0);
   let maxGrade = 0;
   for (let i = 1; i < S.length; i++) maxGrade = Math.max(maxGrade, Math.abs(S[i].pos[1] - S[i - 1].pos[1]) / (S[i].s - S[i - 1].s));
   expect(maxGrade).toBeLessThan(0.25);
@@ -21,7 +21,7 @@ test.skipIf(!process.env.RR_NETWORK)('tronçon réel : profil plausible, voiture
   const pw = await createPhysicsWorld();
   pw.addTrimesh(c.road, 1);
   for (const t of c.terrainTiles) pw.addHeightfield(t, t.origin, t.size);
-  if (c.buildings.indices.length) pw.addTrimesh(c.buildings, 0.6);
+  for (const m of [c.buildings.facades, c.buildings.plain, c.buildings.roofs]) if (m.indices.length) pw.addTrimesh(m, 0.6);
   const st = S[3];
   const v = new Vehicle(pw, [st.pos[0], st.pos[1] + 0.5, st.pos[2]], headingFromDirection(st.tangent[0], st.tangent[2]));
   for (let i = 0; i < 480; i++) pw.advance(PHYSICS_DT, (dt) => v.step({ ...idle, handbrake: 1 }, dt));

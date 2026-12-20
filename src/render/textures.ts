@@ -65,3 +65,24 @@ export function gravelTexture(): Texture {
     return [v * 1.05, v, v * 0.9];
   }, true);
 }
+
+/** Façade : une travée de 3 m × 3 m (un étage), crépi, fenêtre avec encadrement et volets. */
+export function facadeTexture(): Texture {
+  const n = 256, rand = rng(12), grain = tileableNoise(n, 32, 13);
+  const win = (x: number, y: number) => x > 86 && x < 170 && y > 70 && y < 190;
+  const frame = (x: number, y: number) => x > 78 && x < 178 && y > 62 && y < 198;
+  const shutter = (x: number, y: number) => ((x > 50 && x < 82) || (x > 174 && x < 206)) && y > 66 && y < 194;
+  return toTexture(n, (x, y) => {
+    const g = 0.92 + 0.08 * grain[y * n + x] + 0.03 * (rand() - 0.5);
+    if (win(x, y)) { const v = 40 + 30 * (y / n); return [v * 0.8, v * 0.9, v * 1.1]; }
+    if (frame(x, y)) return [225 * g, 222 * g, 215 * g];
+    if (shutter(x, y)) return ((x >> 3) & 1 ? [118, 98, 72] : [104, 86, 62]).map((c) => c * g) as [number, number, number];
+    return [236 * g, 228 * g, 212 * g];
+  }, true);
+}
+
+/** Mur plein (annexes, hangars) : bardage vertical. */
+export function plainWallTexture(): Texture {
+  const n = 128, grain = tileableNoise(n, 16, 14);
+  return toTexture(n, (x, y) => { const g = (0.85 + 0.15 * grain[y * n + x]) * ((x % 16) < 1 ? 0.75 : 1); return [200 * g, 196 * g, 188 * g]; }, true);
+}

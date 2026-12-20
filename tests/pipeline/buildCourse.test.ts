@@ -42,7 +42,7 @@ test('chaîne complète sur fixtures', async () => {
     expect(t.heights.length).toBe(t.nx * t.nz);
     expect(t.size).toEqual([512, 512]);
   }
-  expect(c.buildings.positions.length).toBe(0);
+  expect(c.buildings.roofs.positions.length).toBe(0);
   expect(c.routeKey).toMatch(/^[0-9a-f]{8}$/);
   // photo aérienne : 1536 px (33 cm) sur les tuiles traversées par la route, 1024 px ailleurs
   const orthoWidths = urls.filter((u) => u.includes('ORTHOIMAGERY')).map((u) => Number(u.match(/WIDTH=(\d+)/)![1]));

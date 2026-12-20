@@ -48,7 +48,7 @@ async function play(course: Course): Promise<void> {
   const pw = await createPhysicsWorld();
   pw.addTrimesh(course.road, 1);
   for (const t of course.terrainTiles) pw.addHeightfield(t, t.origin, t.size);
-  if (course.buildings.indices.length) pw.addTrimesh(course.buildings, 0.6);
+  for (const m of [course.buildings.facades, course.buildings.plain, course.buildings.roofs]) if (m.indices.length) pw.addTrimesh(m, 0.6);
   // Troncs percutables près de la route.
   const T = course.trees;
   for (let i = 0; i < T.count; i++)

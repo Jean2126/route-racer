@@ -15,7 +15,7 @@ import { buildCenterline } from '../track/centerline';
 import { assignAttributes } from '../track/attributes';
 import { buildTrackModel, type TrackModel } from '../track/trackModel';
 import { buildRoadMesh } from '../mesh/roadMesh';
-import { buildBuildingMesh } from '../mesh/buildingMesh';
+import { buildBuildingMesh, type BuildingMeshes } from '../mesh/buildingMesh';
 import type { MeshData } from '../mesh/meshData';
 import { routeKey } from '../game/race';
 
@@ -33,7 +33,7 @@ export type TerrainTileData = {
 /** Relief lointain (horizon) ; null si indisponible (décor seulement). */
 export type FarTerrain = { mesh: MeshData; ortho: Blob } | null;
 export type Course = {
-  track: TrackModel; road: MeshData; terrainTiles: TerrainTileData[]; buildings: MeshData; trees: TreeSet; far: FarTerrain; routeKey: string;
+  track: TrackModel; road: MeshData; terrainTiles: TerrainTileData[]; buildings: BuildingMeshes; trees: TreeSet; far: FarTerrain; routeKey: string;
 };
 
 export const STEPS = [
