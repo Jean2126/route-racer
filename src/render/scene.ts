@@ -7,6 +7,8 @@ import { fromL93 } from '../geo/projection';
 import { setupLighting } from './lighting';
 import { createTrees } from './trees';
 import { createGroundMaterial } from './groundMaterial';
+import { buildRoadSurfaces } from '../mesh/roadSurfaces';
+import { asphaltTextures, gravelTexture } from './textures';
 import type { MeshData } from '../mesh/meshData';
 import type { TrackModel } from '../track/trackModel';
 import { MeshBuilder } from '../mesh/meshData';
@@ -78,12 +80,17 @@ export async function createScene(course: Course, container: HTMLElement) {
   const [lon, lat] = fromL93(course.track.originL93);
   const light = setupLighting(scene, renderer, lat, lon);
 
-  const road = new Mesh(toGeometry(course.road), new MeshStandardMaterial({ color: '#3d3f42', roughness: 0.92, side: DoubleSide }));
-  road.receiveShadow = true;
-  const line = new Mesh(toGeometry(buildCenterLine(course.track)), new MeshStandardMaterial({ color: '#f2f2f2', roughness: 0.6 }));
+  const surf = buildRoadSurfaces(course.track);
+  const asph = asphaltTextures();
+  const road = new Mesh(toGeometry(surf.asphalt), new MeshStandardMaterial({ map: asph.map, normalMap: asph.normalMap, roughness: 0.88 }));
+  const shoulders = new Mesh(toGeometry(surf.shoulders), new MeshStandardMaterial({ map: gravelTexture(), roughness: 1 }));
+  const line = new Mesh(toGeometry(surf.markings), new MeshStandardMaterial({ color: '#ecece6', roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const rails = new Mesh(toGeometry(surf.rails), new MeshStandardMaterial({ color: '#b9bec4', metalness: 0.8, roughness: 0.35, side: DoubleSide }));
+  for (const m of [road, shoulders, line]) m.receiveShadow = true;
+  rails.castShadow = true;
   const buildings = new Mesh(toGeometry(course.buildings), new MeshStandardMaterial({ color: '#d9d4cc', roughness: 0.85 }));
   buildings.castShadow = true; buildings.receiveShadow = true;
-  scene.add(road, line, buildings, createTrees(course.trees));
+  scene.add(road, shoulders, line, rails, buildings, createTrees(course.trees));
 
   const textures = await Promise.all(course.terrainTiles.map((t) => blobTexture(t.ortho).catch(() => null)));
   course.terrainTiles.forEach((t, i) => {
