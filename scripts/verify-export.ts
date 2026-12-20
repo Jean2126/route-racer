@@ -59,7 +59,7 @@ report.push(`     répartition : ${share.join(' · ')}`);
 // 3. Arbres posés sur le paysage, dans son emprise.
 const trees = readFileSync(join(dir, m.instances.trees), 'utf8').trim().split('\n').slice(1).map((l) => l.split(',').map(Number));
 const ext = [L.location[0], L.location[1], L.location[0] + (n - 1) * L.scale[0], L.location[1] + (n - 1) * L.scale[1]];
-const inside = trees.filter(([x, y]) => x >= ext[0] && x <= ext[2] && y >= ext[1] && y <= ext[3]);
+const inside = trees.filter(([x, y]) => x >= ext[0] - 1 && x <= ext[2] + 1 && y >= ext[1] - 1 && y <= ext[3] + 1); // tolérance 1 cm (arrondis)
 const offs = inside.map(([x, y, z]) => Math.abs(z - zAt(x, y)) / 100).sort((a, b) => a - b);
 ok(inside.length === trees.length, `arbres dans l'emprise du paysage (${inside.length}/${trees.length})`);
 ok(offs[Math.floor(offs.length * 0.95)] < 1.5, `pied des arbres au sol (écart médian ${offs[offs.length >> 1].toFixed(2)} m, 95 % < ${offs[Math.floor(offs.length * 0.95)].toFixed(2)} m)`);
