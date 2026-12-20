@@ -48,7 +48,7 @@ export function createDecor(decor: Decor) {
   normals.repeat.set(6, 6);
   const water = new Mesh(
     (() => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(decor.water.positions, 3)); g.setAttribute('uv', new BufferAttribute(decor.water.uvs, 2)); g.setIndex(new BufferAttribute(decor.water.indices, 1)); g.computeVertexNormals(); return g; })(),
-    new MeshStandardMaterial({ color: '#27424f', roughness: 0.05, metalness: 0.2, normalMap: normals, transparent: true, opacity: 0.92 }),
+    new MeshStandardMaterial({ color: '#4d7d8f', roughness: 0.04, metalness: 0.55, normalMap: normals, transparent: true, opacity: 0.9 }),
   );
   water.receiveShadow = true;
   group.add(water);

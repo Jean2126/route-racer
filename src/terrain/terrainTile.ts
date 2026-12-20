@@ -93,7 +93,9 @@ export function buildTerrainTile(tile: BBox, field: ElevationField, track: Track
       const t = (hit.d - inner) / BLEND;
       heights[i] = (hit.roadY - EDGE_DROP) * (1 - t) + heights[i] * t;
     }
-    if (hit.d <= hit.halfW + CLAMP_REACH) heights[i] = Math.min(heights[i], hit.roadY - CARVE);
+    // Jamais au-dessus du bitume : sous la chaussée −30 cm (invisible), au-delà au niveau du bord d'accotement
+    // (−15 cm), pour qu'aucun triangle ne traverse la route sans creuser de tranchée qui piégerait une roue.
+    if (hit.d <= hit.halfW + CLAMP_REACH) heights[i] = Math.min(heights[i], hit.roadY - (hit.d <= inner ? CARVE : EDGE_DROP));
   }
 
   const mb = new MeshBuilder();

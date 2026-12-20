@@ -8,6 +8,7 @@ import { canopyTileUrl, decodeBil, elevationTileUrl, orthoTileUrl, tilesCovering
 import { fetchVegetation } from '../data/ign/vegetation';
 import { fetchWater } from '../data/ign/hydro';
 import { buildWaterMesh } from '../decor/water';
+import { buildingsClearOfRoad } from '../decor/clearRoad';
 import { placeChevrons, placeDelineators, type Post } from '../decor/roadside';
 import { buildFarTerrain, farArea, FAR_ORTHO_PX, FAR_PX } from '../terrain/farTerrain';
 import { placeTrees, type TreeSet } from '../vegetation/placeTrees';
@@ -126,7 +127,7 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
   );
 
   report(4);
-  const buildings = mergeById(await Promise.all(corridorTiles(routeL93, 150).map((b) => fetchBuildings(b, routeL93, opts))));
+  const rawBuildings = mergeById(await Promise.all(corridorTiles(routeL93, 150).map((b) => fetchBuildings(b, routeL93, opts))));
 
   report(5);
   const canopyField = new ElevationField();
@@ -148,6 +149,7 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
   report(6);
   const frame = createLocalFrame(track.originL93);
   const locate = trackLocator(track);
+  const buildings = buildingsClearOfRoad(rawBuildings, locate, frame, track);
   const terrainTiles = tiles.map((tile, i): TerrainTileData => {
     const t = buildTerrainTile(tile, field, track, frame, locate);
     const [lx, ly] = frame.toLocal([tile.minX, tile.maxY]);

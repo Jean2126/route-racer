@@ -25,8 +25,8 @@ test('grille 257×257 (2 m) raccordée à la route', () => {
   expect(h(128, 100)).toBeCloseTo(99.7, 5); // sous l'axe (ligne 128 = y 256)
   expect(h(118, 100)).toBeCloseTo(103, 5); // 20 m au nord
   expect(h(0, 0)).toBeCloseTo(103, 5);
-  // 4 m de l'axe : à moins d'une diagonale de maille du bord → maintenu sous la chaussée
-  expect(h(126, 100)).toBeCloseTo(99.7, 4);
+  // 4 m de l'axe (hors chaussée, à moins d'une diagonale de maille) : au niveau du bord d'accotement, pas de tranchée
+  expect(h(126, 100)).toBeCloseTo(99.85, 4);
   expect(h(122, 100)).toBeCloseTo(103, 4); // 12 m : terrain d'origine
   // ligne 0 = nord : position Z locale = −(512 − 256)
   expect(t.mesh.positions[2]).toBeCloseTo(-256, 5);
@@ -70,3 +70,11 @@ for (const deg of [0, 17]) {
     expect(worst).toBeLessThan(-0.05);
   });
 }
+
+test('pas de tranchée le long de la route : hors chaussée, le terrain ne descend jamais sous le bord d\'accotement (−15 cm)', () => {
+  const t = buildTerrainTile(tile, flatField(103), track, frame); // déblai : relief au-dessus de la route
+  for (let r = 0; r < t.nz; r++) {
+    const dz = Math.abs(256 - r * 2); // distance à l'axe (route le long de y_L93 = 256)
+    if (dz > 3.5 && dz < 12) expect(t.heights[r * t.nx + 100]).toBeGreaterThanOrEqual(100 - 0.15 - 1e-4);
+  }
+});
