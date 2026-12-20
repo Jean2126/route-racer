@@ -6,7 +6,9 @@ import { fetchRoute } from '../data/ign/route';
 import { fetchRoadSegments, mergeById, validateRoute } from '../data/ign/roadSegments';
 import { canopyTileUrl, decodeBil, elevationTileUrl, orthoTileUrl, tilesCovering, TILE_SIZE_M } from '../data/ign/rasterTiles';
 import { fetchVegetation } from '../data/ign/vegetation';
-import { fetchWater } from '../data/ign/hydro';
+import { fetchWater, type WaterZone } from '../data/ign/hydro';
+import type { VegetationZone } from '../data/ign/vegetation';
+import type { Building } from '../data/ign/buildings';
 import { buildWaterMesh } from '../decor/water';
 import { buildingsClearOfRoad } from '../decor/clearRoad';
 import { placeChevrons, placeDelineators, type Post } from '../decor/roadside';
@@ -40,6 +42,8 @@ export type FarTerrain = { mesh: MeshData; ortho: Blob } | null;
 export type Decor = { water: MeshData; posts: Post[]; chevrons: (Post & { side: number })[] };
 export type Course = {
   track: TrackModel; road: MeshData; terrainTiles: TerrainTileData[]; buildings: BuildingMeshes; trees: TreeSet; far: FarTerrain; decor: Decor; routeKey: string;
+  /** Données sources (export Unreal) : relief 1 m, canopée LiDAR, zones de végétation, eau, bâtiments retenus. */
+  sources: { field: ElevationField; canopyField: ElevationField; zones: VegetationZone[]; water: WaterZone[]; buildings: Building[] };
 };
 
 export const STEPS = [
@@ -181,6 +185,7 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
     buildings: buildBuildingMesh(buildings, field, frame),
     trees,
     routeKey: routeKey(route.coords),
+    sources: { field, canopyField, zones: mergeById(zoneLists), water, buildings },
   };
   onProgress(STEPS[6], 1);
   return course;

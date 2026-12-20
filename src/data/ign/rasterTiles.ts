@@ -48,3 +48,6 @@ export function decodeBil(buf: ArrayBuffer, px: number): Float32Array {
   }
   return out;
 }
+
+/** Modèle de terrain LiDAR HD (0,5 m) : sol nu, plus fin que le RGE ALTI. */
+export const lidarTerrainUrl = (tile: BBox, px = 1025) => gridUrl('IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93', tile, px);

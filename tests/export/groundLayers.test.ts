@@ -1,8 +1,8 @@
-import { classifyGround, GROUND_LAYERS } from '../../src/export/groundLayers';
+import { classifyGround, GROUND_LAYERS, type GroundLayer } from '../../src/export/groundLayers';
 
 const size = 41, cell = 1; // 40 m de côté, ligne 0 = nord
 const plan = { area: { minX: 0, minY: 0, maxX: 40, maxY: 40 }, size, cell };
-const at = (L: ReturnType<typeof classifyGround>, name: string, r: number, c: number) => L[name][r * size + c];
+const at = (L: ReturnType<typeof classifyGround>, name: GroundLayer, r: number, c: number) => L[name][r * size + c];
 
 test('couches : eau, roche, forêt, terre de bord de route, herbe ; somme = 255 partout', () => {
   expect(GROUND_LAYERS).toEqual(['Herbe', 'Foret', 'Roche', 'Terre', 'Eau']);
