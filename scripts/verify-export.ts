@@ -64,6 +64,9 @@ const offs = inside.map(([x, y, z]) => Math.abs(z - zAt(x, y)) / 100).sort((a, b
 ok(inside.length === trees.length, `arbres dans l'emprise du paysage (${inside.length}/${trees.length})`);
 ok(offs[Math.floor(offs.length * 0.95)] < 1.5, `pied des arbres au sol (écart médian ${offs[offs.length >> 1].toFixed(2)} m, 95 % < ${offs[Math.floor(offs.length * 0.95)].toFixed(2)} m)`);
 
+const tall = trees.filter((t) => t[3] > 45).length;
+ok(tall / trees.length < 0.002, `hauteurs d'arbres plausibles (${tall} au-delà de 45 m sur ${trees.length})`);
+
 // 4. Maillages glTF dans l'emprise.
 const g = JSON.parse(readFileSync(join(dir, m.meshes.gltf), 'utf8'));
 const asph = g.accessors[g.meshes.find((x: { name: string }) => x.name === 'Route_Asphalte').primitives[0].attributes.POSITION];

@@ -46,6 +46,11 @@ test('paquet d\'import Unreal complet et cohérent', async () => {
   expect(trees[0]).toBe('x_cm,y_cm,z_cm,hauteur_m,essence,lacet_deg');
   expect(trees.length - 1).toBe(manifest.counts.trees);
   expect(manifest.counts.trees).toBeGreaterThan(0);
+  const L = manifest.landscape, ext = [L.location[0], L.location[1], L.location[0] + (L.size - 1) * L.scale[0], L.location[1] + (L.size - 1) * L.scale[1]];
+  for (const row of trees.slice(1)) {
+    const [x, y] = row.split(',').map(Number);
+    expect(x >= ext[0] && x <= ext[2] && y >= ext[1] && y <= ext[3]).toBe(true); // dans l'emprise du paysage
+  }
   // axe de la route et départ
   const spline = JSON.parse(readFileSync(join(out, manifest.road.spline), 'utf8'));
   expect(spline.points.length).toBeGreaterThan(100);

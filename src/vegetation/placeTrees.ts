@@ -32,13 +32,16 @@ export function placeTrees(args: {
   locate: ReturnType<typeof trackLocator>;
   groundAt: (x: number, y: number) => number;
   maxTrees?: number;
+  /** Emprise à respecter (L93) ; par défaut, celle des tuiles. */
+  bounds?: BBox;
 }): TreeSet {
-  const { tiles, canopies, canopyField, canopyPx, zones, buildings, frame, locate, groundAt, maxTrees = MAX_TREES } = args;
+  const { tiles, canopies, canopyField, canopyPx, zones, buildings, frame, locate, groundAt, maxTrees = MAX_TREES, bounds } = args;
   const zoneIndex = new ZoneRaster(zones.map((z) => ({ rings: z.rings, value: z })), tiles, 4);
   const buildingIndex = new PolygonIndex(buildings.map((b) => ({ rings: [b.footprint], value: true })), 32);
   const local = (x: number, y: number) => { const [lx, ly] = frame.toLocal([x, y]); return [lx, -ly] as Vec2; };
   const roadHit = (x: number, y: number) => { const [lx, lz] = local(x, y); return locate(lx, lz); };
   const exclude = (x: number, y: number) => {
+    if (bounds && (x < bounds.minX || x > bounds.maxX || y < bounds.minY || y > bounds.maxY)) return true;
     const hit = roadHit(x, y);
     return (hit !== null && hit.d <= hit.halfW + ROAD_CLEARANCE) || buildingIndex.find([x, y]) !== null;
   };

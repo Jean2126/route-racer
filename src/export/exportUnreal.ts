@@ -102,7 +102,7 @@ export async function exportUnreal(points: LngLat[], outDir: string, opts: IgnFe
   ground.addTile(plan.area, plan.size, L.heights);
   const trees = placeTrees({
     tiles: areaTiles, canopies: perTile.map((p) => p.canopy), canopyField, canopyPx: 513, zones, buildings,
-    frame: sceneFrame, locate, groundAt: (x, y) => ground.heightAt(x, y), maxTrees: MAX_EXPORT_TREES,
+    frame: sceneFrame, locate, groundAt: (x, y) => ground.heightAt(x, y), maxTrees: MAX_EXPORT_TREES, bounds: plan.area,
   });
   const B = buildBuildingMesh(buildings, ground, sceneFrame);
   const waterTiles = areaTiles.filter((t) => waterZones.some((w) => w.rings[0].some(([x, y]) => x >= t.minX - 50 && x <= t.maxX + 50 && y >= t.minY - 50 && y <= t.maxY + 50))).map((t) => {
