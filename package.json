@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:reseau": "RR_NETWORK=1 NODE_USE_ENV_PROXY=1 vitest run tests/network",
     "demo:enregistrer": "RR_RECORD=1 NODE_USE_ENV_PROXY=1 vitest run tests/network/record.test.ts",
-    "demo:build": "VITE_DEMO=1 vite build --base ./ --outDir dist-demo && cp -r demo-data dist-demo/demo-data"
+    "demo:build": "VITE_DEMO=1 vite build --base ./ --outDir dist-demo && cp -r demo-data dist-demo/demo-data",
+    "export:unreal": "NODE_USE_ENV_PROXY=1 tsx scripts/export-unreal.ts",
+    "verify:unreal": "tsx scripts/verify-export.ts"
   },
   "keywords": [],
   "author": "",

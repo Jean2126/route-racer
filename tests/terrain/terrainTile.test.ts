@@ -78,3 +78,12 @@ test('pas de tranchée le long de la route : hors chaussée, le terrain ne desce
     if (dz > 3.5 && dz < 12) expect(t.heights[r * t.nx + 100]).toBeGreaterThanOrEqual(100 - 0.15 - 1e-4);
   }
 });
+
+import { conformToRoad } from '../../src/terrain/terrainTile';
+
+test('pont : le terrain ne dépasse jamais le tablier (culées), mais reste intact en contrebas', () => {
+  const deck = { d: 1, roadY: 100, halfW: 3, bridge: true };
+  expect(conformToRoad(103, deck)).toBeCloseTo(99.7, 6); // culée plus haute que le tablier : abaissée
+  expect(conformToRoad(80, deck)).toBe(80); // vallée sous le pont : inchangée
+  expect(conformToRoad(103, { ...deck, d: 10 })).toBe(103); // hors emprise du tablier
+});

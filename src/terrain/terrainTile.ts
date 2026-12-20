@@ -18,7 +18,9 @@ type Hit = { d: number; roadY: number; halfW: number; bridge: boolean };
  */
 export function conformToRoad(h: number, hit: Hit | null, cell = TERRAIN_CELL_M): number {
   const reach = SHOULDER + cell * Math.SQRT2 + 0.1;
-  if (!hit || hit.bridge) return h;
+  if (!hit) return h;
+  // Pont : la vallée en contrebas reste intacte, mais une culée ne doit jamais dépasser le tablier.
+  if (hit.bridge) return hit.d <= hit.halfW + SHOULDER ? Math.min(h, hit.roadY - CARVE) : h;
   const inner = hit.halfW + SHOULDER;
   if (hit.d <= inner) h = hit.roadY - CARVE;
   else if (hit.d <= inner + BLEND) {

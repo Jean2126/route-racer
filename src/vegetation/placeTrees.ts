@@ -31,8 +31,9 @@ export function placeTrees(args: {
   frame: LocalFrame;
   locate: ReturnType<typeof trackLocator>;
   groundAt: (x: number, y: number) => number;
+  maxTrees?: number;
 }): TreeSet {
-  const { tiles, canopies, canopyField, canopyPx, zones, buildings, frame, locate, groundAt } = args;
+  const { tiles, canopies, canopyField, canopyPx, zones, buildings, frame, locate, groundAt, maxTrees = MAX_TREES } = args;
   const zoneIndex = new ZoneRaster(zones.map((z) => ({ rings: z.rings, value: z })), tiles, 4);
   const buildingIndex = new PolygonIndex(buildings.map((b) => ({ rings: [b.footprint], value: true })), 32);
   const local = (x: number, y: number) => { const [lx, ly] = frame.toLocal([x, y]); return [lx, -ly] as Vec2; };
@@ -53,9 +54,9 @@ export function placeTrees(args: {
 
   // Plafond : tirage uniforme pour rester fluide.
   let kept = found;
-  if (found.length > MAX_TREES) {
+  if (found.length > maxTrees) {
     const rand = rng(11);
-    kept = found.map((t) => ({ t, k: rand() })).sort((a, b) => a.k - b.k).slice(0, MAX_TREES).map((e) => e.t);
+    kept = found.map((t) => ({ t, k: rand() })).sort((a, b) => a.k - b.k).slice(0, maxTrees).map((e) => e.t);
   }
   const n = kept.length;
   const set: TreeSet = { count: n, positions: new Float32Array(n * 3), heights: new Float32Array(n), conifer: new Uint8Array(n), nearRoad: new Uint8Array(n) };

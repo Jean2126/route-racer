@@ -5,7 +5,17 @@ import { fromL93 } from '../geo/projection';
 import { PolygonIndex, ZoneRaster } from '../geo/polygon';
 import { buildCourse } from '../pipeline/buildCourse';
 import { ignFetch, type IgnFetchOptions } from '../data/ign/http';
-import { decodeBil, elevationTileUrl, lidarTerrainUrl, orthoTileUrl, tilesCovering } from '../data/ign/rasterTiles';
+import { canopyTileUrl, decodeBil, elevationTileUrl, lidarTerrainUrl, orthoTileUrl, tilesCovering } from '../data/ign/rasterTiles';
+import { fetchVegetation } from '../data/ign/vegetation';
+import { fetchWater } from '../data/ign/hydro';
+import { fetchBuildings } from '../data/ign/buildings';
+import { mergeById } from '../data/ign/roadSegments';
+import { createLocalFrame } from '../geo/projection';
+import { placeTrees } from '../vegetation/placeTrees';
+import { buildBuildingMesh } from '../mesh/buildingMesh';
+import { buildWaterMesh } from '../decor/water';
+import { buildingsClearOfRoad } from '../decor/clearRoad';
+import { despike } from './despike';
 import { ElevationField } from '../terrain/elevationField';
 import { trackLocator } from '../terrain/terrainTile';
 import { buildRoadSurfaces } from '../mesh/roadSurfaces';
@@ -17,6 +27,7 @@ import { encodePng } from './png';
 import { buildGltf } from './gltf';
 
 const LANDSCAPE_MARGIN_M = 400;
+const MAX_EXPORT_TREES = 400_000;
 const ORTHO_TILE_M = 1024, ORTHO_PX = 2048;
 const CHECKPOINT_M = 100;
 
@@ -50,7 +61,7 @@ export async function exportUnreal(points: LngLat[], outDir: string, opts: IgnFe
 
   say('Données du tronçon');
   const course = await buildCourse(points, () => {}, opts.fetchImpl);
-  const { track, sources } = course;
+  const { track } = course;
   const z0 = Math.floor(Math.min(...track.samples.map((s) => s.pos[1])));
   const uf: UnrealFrame = createUnrealFrame(track.originL93, z0);
 
@@ -60,7 +71,7 @@ export async function exportUnreal(points: LngLat[], outDir: string, opts: IgnFe
   let lidarTiles = 0;
   await Promise.all(tilesCovering(plan.area).map(async (t) => {
     const lidar = (await ignFetch(lidarTerrainUrl(t, 1025), 'arrayBuffer', fetchOpts).catch(() => null)) as ArrayBuffer | null;
-    if (lidar && lidar.byteLength === 1025 * 1025 * 4) { fine.addTile(t, 1025, decodeBil(lidar, 1025)); lidarTiles++; return; }
+    if (lidar && lidar.byteLength === 1025 * 1025 * 4) { fine.addTile(t, 1025, despike(decodeBil(lidar, 1025), 1025)); lidarTiles++; return; }
     // Hors couverture LiDAR : RGE ALTI 1 m.
     const alti = (await ignFetch(elevationTileUrl(t, 513), 'arrayBuffer', fetchOpts)) as ArrayBuffer;
     fine.addTile(t, 513, decodeBil(alti, 513));
@@ -68,15 +79,46 @@ export async function exportUnreal(points: LngLat[], outDir: string, opts: IgnFe
   const L = buildLandscape(plan, fine, track, uf);
   writeFileSync(join(outDir, 'paysage_hauteurs.png'), encodePng(plan.size, plan.size, L.values, 'gray16'));
 
-  say('Couches de sol');
+  say('Végétation, eau et bâtiments sur tout le paysage');
+  const areaTiles = tilesCovering(plan.area);
   const locate = trackLocator(track);
   const [ox, oy] = track.originL93;
-  const water = new ZoneRaster(sources.water.map((w) => ({ rings: w.rings, value: true })), tilesCovering(plan.area), 1);
-  const bIndex = new PolygonIndex(sources.buildings.map((b) => ({ rings: [b.footprint], value: true })), 32);
+  const sceneFrame = createLocalFrame(track.originL93);
+  const axisL93 = track.samples.map((s) => sceneFrame.toL93([s.pos[0], -s.pos[2]]));
+  const canopyField = new ElevationField();
+  const perTile = await Promise.all(areaTiles.map(async (t) => {
+    const buf = (await ignFetch(canopyTileUrl(t, 513), 'arrayBuffer', fetchOpts).catch(() => null)) as ArrayBuffer | null;
+    const canopy = buf && buf.byteLength === 513 * 513 * 4 ? decodeBil(buf, 513) : null;
+    if (canopy) canopyField.addTile(t, 513, canopy);
+    const [zones, water, buildings] = await Promise.all([
+      fetchVegetation(t, fetchOpts), fetchWater(t, fetchOpts).catch(() => []), fetchBuildings(t, axisL93, fetchOpts, Infinity),
+    ]);
+    return { canopy, zones, water, buildings };
+  }));
+  const zones = mergeById(perTile.map((p) => p.zones)), waterZones = mergeById(perTile.map((p) => p.water));
+  const buildings = buildingsClearOfRoad(mergeById(perTile.map((p) => p.buildings)), locate, sceneFrame, track);
+  // Tout repose sur le relief exporté : arbres, bâtiments, eau.
+  const ground = new ElevationField();
+  ground.addTile(plan.area, plan.size, L.heights);
+  const trees = placeTrees({
+    tiles: areaTiles, canopies: perTile.map((p) => p.canopy), canopyField, canopyPx: 513, zones, buildings,
+    frame: sceneFrame, locate, groundAt: (x, y) => ground.heightAt(x, y), maxTrees: MAX_EXPORT_TREES,
+  });
+  const B = buildBuildingMesh(buildings, ground, sceneFrame);
+  const waterTiles = areaTiles.filter((t) => waterZones.some((w) => w.rings[0].some(([x, y]) => x >= t.minX - 50 && x <= t.maxX + 50 && y >= t.minY - 50 && y <= t.maxY + 50))).map((t) => {
+    const nx = 257, heights = new Float32Array(nx * nx), cell = (t.maxX - t.minX) / (nx - 1);
+    for (let r = 0; r < nx; r++) for (let c = 0; c < nx; c++) heights[r * nx + c] = ground.heightAt(t.minX + c * cell, t.maxY - r * cell);
+    return { tile: t, heights, nx, nz: nx };
+  });
+  const waterMesh = buildWaterMesh(waterZones, waterTiles, sceneFrame);
+
+  say('Couches de sol');
+  const water = new ZoneRaster(waterZones.map((w) => ({ rings: w.rings, value: true })), areaTiles, 1);
+  const bIndex = new PolygonIndex(buildings.map((b) => ({ rings: [b.footprint], value: true })), 32);
   const meanHalfWidth = track.samples.reduce((a, s) => a + s.width, 0) / track.samples.length / 2;
   const layers = classifyGround({
     plan, heights: L.heights,
-    canopy: (x, y) => { const v = sources.canopyField.heightAt(x, y); return Number.isFinite(v) ? v : 0; },
+    canopy: (x, y) => { const v = canopyField.heightAt(x, y); return Number.isFinite(v) ? v : 0; },
     water: (x, y) => water.find([x, y]) === true,
     road: (x, y) => locate(x - ox, -(y - oy))?.d ?? null,
     roadHalfWidth: meanHalfWidth,
@@ -90,7 +132,6 @@ export async function exportUnreal(points: LngLat[], outDir: string, opts: IgnFe
 
   say('Maillages');
   const surf = buildRoadSurfaces(track);
-  const B = course.buildings;
   const { json, bin } = buildGltf([
     { name: 'Route_Asphalte', mesh: relative(surf.asphalt, z0), material: 'M_Asphalte' },
     { name: 'Route_Accotements', mesh: relative(surf.shoulders, z0), material: 'M_Gravier' },
@@ -100,13 +141,13 @@ export async function exportUnreal(points: LngLat[], outDir: string, opts: IgnFe
     { name: 'Batiments_Facades', mesh: relative(B.facades, z0), material: 'M_Facade' },
     { name: 'Batiments_MursPleins', mesh: relative(B.plain, z0), material: 'M_MurPlein' },
     { name: 'Batiments_Toits', mesh: relative(B.roofs, z0), material: 'M_Toit' },
-    { name: 'Eau', mesh: relative(course.decor.water, z0), material: 'M_Eau' },
+    { name: 'Eau', mesh: relative(waterMesh, z0), material: 'M_Eau' },
   ], 'troncon.bin');
   writeFileSync(join(outDir, 'troncon.gltf'), JSON.stringify(json));
   writeFileSync(join(outDir, 'troncon.bin'), bin);
 
   say('Instances');
-  const T = course.trees;
+  const T = trees;
   const treeRows = ['x_cm,y_cm,z_cm,hauteur_m,essence,lacet_deg'];
   for (let i = 0; i < T.count; i++) {
     const [x, y, z] = uf.fromScene(T.positions[i * 3], T.positions[i * 3 + 1], T.positions[i * 3 + 2]);
@@ -149,7 +190,7 @@ export async function exportUnreal(points: LngLat[], outDir: string, opts: IgnFe
     road: { spline: 'route_axe.json', lengthM: Math.round(track.length * 10) / 10 },
     start: { positionCm: uf.fromScene(start.pos[0], start.pos[1] + 0.5, start.pos[2]), yawDeg: deg(Math.atan2(start.tangent[2], start.tangent[0])) },
     ortho: { pixelM: ORTHO_TILE_M / ORTHO_PX, tiles: orthoTiles },
-    counts: { trees: T.count, posts: course.decor.posts.length, chevrons: course.decor.chevrons.length, buildings: sources.buildings.length },
+    counts: { trees: T.count, posts: course.decor.posts.length, chevrons: course.decor.chevrons.length, buildings: buildings.length, waterZones: waterZones.length },
   };
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
   return manifest;

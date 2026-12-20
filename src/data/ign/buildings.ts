@@ -28,7 +28,7 @@ function distToPolyline(p: Vec2, pts: Vec2[]): number {
 }
 
 /** Bâtiments BD TOPO à ≤ 150 m de l'axe (L93) ; hauteur absente → 6 m. */
-export async function fetchBuildings(bbox: BBox, axisL93: Vec2[], opts?: IgnFetchOptions): Promise<Building[]> {
+export async function fetchBuildings(bbox: BBox, axisL93: Vec2[], opts?: IgnFetchOptions, maxDist = MAX_DIST): Promise<Building[]> {
   const feats = await fetchAllFeatures('BDTOPO_V3:batiment', bbox, opts);
   const out: Building[] = [];
   for (const f of feats) {
@@ -45,7 +45,7 @@ export async function fetchBuildings(bbox: BBox, axisL93: Vec2[], opts?: IgnFetc
       if (ring.length > 1 && last[0] === ring[0][0] && last[1] === ring[0][1]) ring.pop();
       if (ring.length < 3) return;
       const cx = ring.reduce((a, p) => a + p[0], 0) / ring.length, cy = ring.reduce((a, p) => a + p[1], 0) / ring.length;
-      if (distToPolyline([cx, cy], axisL93) <= MAX_DIST) out.push({ id: `${featureId(f.properties, poly)}#${k}`, footprint: ring, height: h, roofRise, usage });
+      if (maxDist === Infinity || distToPolyline([cx, cy], axisL93) <= maxDist) out.push({ id: `${featureId(f.properties, poly)}#${k}`, footprint: ring, height: h, roofRise, usage });
     });
   }
   return out;
