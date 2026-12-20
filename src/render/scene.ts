@@ -5,6 +5,7 @@ import {
 import type { Course } from '../pipeline/buildCourse';
 import { fromL93 } from '../geo/projection';
 import { setupLighting } from './lighting';
+import { createTrees } from './trees';
 import type { MeshData } from '../mesh/meshData';
 import type { TrackModel } from '../track/trackModel';
 import { MeshBuilder } from '../mesh/meshData';
@@ -81,7 +82,7 @@ export async function createScene(course: Course, container: HTMLElement) {
   const line = new Mesh(toGeometry(buildCenterLine(course.track)), new MeshStandardMaterial({ color: '#f2f2f2', roughness: 0.6 }));
   const buildings = new Mesh(toGeometry(course.buildings), new MeshStandardMaterial({ color: '#d9d4cc', roughness: 0.85 }));
   buildings.castShadow = true; buildings.receiveShadow = true;
-  scene.add(road, line, buildings);
+  scene.add(road, line, buildings, createTrees(course.trees));
 
   const textures = await Promise.all(course.terrainTiles.map((t) => blobTexture(t.ortho).catch(() => null)));
   course.terrainTiles.forEach((t, i) => {

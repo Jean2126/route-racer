@@ -6,6 +6,13 @@ const fx = (n: string) => readFileSync(new URL(`../fixtures/${n}`, import.meta.u
 const flatBil = () => new Float32Array(513 * 513).fill(200).buffer;
 const jpeg1px = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
+/** Canopée : une cime de 15 m au centre de chaque tuile. */
+function canopyBil() {
+  const d = new Float32Array(513 * 513);
+  for (let r = 0; r < 513; r++) for (let c = 0; c < 513; c++) d[r * 513 + c] = 15 * Math.exp(-((r - 256) ** 2 + (c - 256) ** 2) / 18);
+  return d.buffer;
+}
+
 function fakeFetch(routeJson = fx('route.json')) {
   const urls: string[] = [];
   const impl = (async (u: string) => {
@@ -13,6 +20,8 @@ function fakeFetch(routeJson = fx('route.json')) {
     if (u.includes('/navigation/itineraire')) return new Response(routeJson);
     if (u.includes('troncon_de_route')) return new Response(fx('troncons.json'));
     if (u.includes('batiment')) return new Response(fx('batiments.json'));
+    if (u.includes('MNH')) return new Response(canopyBil());
+    if (u.includes('zone_de_vegetation')) return new Response(JSON.stringify({ features: [] }));
     if (u.includes('ELEVATION')) return new Response(flatBil());
     if (u.includes('ORTHOIMAGERY')) return new Response(jpeg1px);
     return new Response('', { status: 404 });
@@ -35,6 +44,16 @@ test('chaîne complète sur fixtures', async () => {
   }
   expect(c.buildings.positions.length).toBe(0);
   expect(c.routeKey).toMatch(/^[0-9a-f]{8}$/);
+  // végétation : une cime par tuile, jamais sur la route
+  expect(urls.some((u) => u.includes('MNH'))).toBe(true);
+  expect(c.trees.count).toBeGreaterThanOrEqual(1);
+  expect(c.trees.count).toBeLessThanOrEqual(c.terrainTiles.length);
+  for (let i = 0; i < c.trees.count; i++) {
+    expect(c.trees.heights[i]).toBeCloseTo(15, 0);
+    expect(c.trees.positions[i * 3 + 1]).toBeCloseTo(200, 0); // posé sur le sol
+    const near = Math.min(...c.track.samples.map((s) => Math.hypot(s.pos[0] - c.trees.positions[i * 3], s.pos[2] - c.trees.positions[i * 3 + 2])));
+    expect(near).toBeGreaterThan(c.track.samples[0].width / 2 + 2);
+  }
   const steps = [...new Set(progress.map((p) => p[0]))];
   expect(steps).toEqual(STEPS);
   for (let i = 1; i < progress.length; i++) expect(progress[i][1]).toBeGreaterThanOrEqual(progress[i - 1][1]);
@@ -47,7 +66,7 @@ test('chaîne complète sur fixtures', async () => {
     expect(x1 - x0).toBe(512); expect(y1 - y0).toBe(512);
   }
   // tuiles du couloir uniquement (± 250 m autour d'un itinéraire de ~700 m)
-  expect(urls.filter((u) => u.includes('ELEVATION')).length).toBeLessThanOrEqual(12);
+  expect(urls.filter((u) => u.includes('ELEVATIONGRIDCOVERAGE.HIGHRES')).length).toBeLessThanOrEqual(12);
 });
 
 test('itinéraire de 12 km refusé', async () => {

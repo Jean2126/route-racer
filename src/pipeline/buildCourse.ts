@@ -4,10 +4,12 @@ import type { IgnFetchOptions } from '../data/ign/http';
 import { ignFetch } from '../data/ign/http';
 import { fetchRoute } from '../data/ign/route';
 import { fetchRoadSegments, mergeById, validateRoute } from '../data/ign/roadSegments';
-import { decodeBil, elevationTileUrl, orthoTileUrl, tilesCovering, TILE_SIZE_M } from '../data/ign/rasterTiles';
+import { canopyTileUrl, decodeBil, elevationTileUrl, orthoTileUrl, tilesCovering, TILE_SIZE_M } from '../data/ign/rasterTiles';
+import { fetchVegetation } from '../data/ign/vegetation';
+import { placeTrees, type TreeSet } from '../vegetation/placeTrees';
 import { fetchBuildings } from '../data/ign/buildings';
 import { ElevationField } from '../terrain/elevationField';
-import { buildTerrainTile, CORRIDOR_HALF_WIDTH_M, trackLocator } from '../terrain/terrainTile';
+import { buildTerrainTile, CORRIDOR_HALF_WIDTH_M, terrainSampler, trackLocator } from '../terrain/terrainTile';
 import { buildCenterline } from '../track/centerline';
 import { assignAttributes } from '../track/attributes';
 import { buildTrackModel, type TrackModel } from '../track/trackModel';
@@ -27,7 +29,7 @@ export type TerrainTileData = {
   origin: [number, number, number];
   size: [number, number];
 };
-export type Course = { track: TrackModel; road: MeshData; terrainTiles: TerrainTileData[]; buildings: MeshData; routeKey: string };
+export type Course = { track: TrackModel; road: MeshData; terrainTiles: TerrainTileData[]; buildings: MeshData; trees: TreeSet; routeKey: string };
 
 export const STEPS = [
   "Calcul de l'itinéraire",
@@ -35,6 +37,7 @@ export const STEPS = [
   'Récupération du relief',
   'Récupération des photos aériennes',
   'Récupération des bâtiments',
+  'Récupération de la végétation',
   'Génération 3D',
 ];
 const ELEVATION_PX = 513;
@@ -108,6 +111,22 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
   const buildings = mergeById(await Promise.all(corridorTiles(routeL93, 150).map((b) => fetchBuildings(b, routeL93, opts))));
 
   report(5);
+  const canopyField = new ElevationField();
+  done = 0;
+  const [canopies, zoneLists] = await Promise.all([
+    Promise.all(tiles.map(async (t) => {
+      // La canopée LiDAR n'existe pas partout : une tuile manquante passe au semis de repli.
+      const buf = (await ignFetch(canopyTileUrl(t, ELEVATION_PX), 'arrayBuffer', opts).catch(() => null)) as ArrayBuffer | null;
+      report(5, ++done / (2 * tiles.length));
+      if (!buf || buf.byteLength !== ELEVATION_PX * ELEVATION_PX * 4) return null;
+      const c = decodeBil(buf, ELEVATION_PX);
+      canopyField.addTile(t, ELEVATION_PX, c);
+      return c;
+    })),
+    Promise.all(tiles.map(async (t) => { const z = await fetchVegetation(t, opts); report(5, ++done / (2 * tiles.length)); return z; })),
+  ]);
+
+  report(6);
   const frame = createLocalFrame(track.originL93);
   const locate = trackLocator(track);
   const terrainTiles = tiles.map((tile, i): TerrainTileData => {
@@ -115,13 +134,18 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
     const [lx, ly] = frame.toLocal([tile.minX, tile.maxY]);
     return { tile, ...t, ortho: orthos[i], origin: [lx, 0, -ly], size: [tile.maxX - tile.minX, tile.maxY - tile.minY] };
   });
+  const trees = placeTrees({
+    tiles, canopies, canopyField, canopyPx: ELEVATION_PX, zones: mergeById(zoneLists), buildings, frame, locate,
+    groundAt: terrainSampler(terrainTiles, (x, y) => field.heightAt(x, y)),
+  });
   const course: Course = {
     track,
     road: buildRoadMesh(track),
     terrainTiles,
     buildings: buildBuildingMesh(buildings, field, frame),
+    trees,
     routeKey: routeKey(route.coords),
   };
-  onProgress(STEPS[5], 1);
+  onProgress(STEPS[6], 1);
   return course;
 }

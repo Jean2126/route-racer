@@ -49,6 +49,10 @@ async function play(course: Course): Promise<void> {
   pw.addTrimesh(course.road, 1);
   for (const t of course.terrainTiles) pw.addHeightfield(t, t.origin, t.size);
   if (course.buildings.indices.length) pw.addTrimesh(course.buildings, 0.6);
+  // Troncs percutables près de la route.
+  const T = course.trees;
+  for (let i = 0; i < T.count; i++)
+    if (T.nearRoad[i]) pw.world.createCollider(pw.rapier.ColliderDesc.cylinder(1.5, 0.12 + T.heights[i] * 0.012).setTranslation(T.positions[i * 3], T.positions[i * 3 + 1] + 1.5, T.positions[i * 3 + 2]));
 
   const S = course.track.samples, start = S[Math.min(3, S.length - 1)];
   const startPos = (): [number, number, number] => [start.pos[0], start.pos[1] + 0.5, start.pos[2]];

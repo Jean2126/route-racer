@@ -111,3 +111,15 @@ export function buildTerrainTile(tile: BBox, field: ElevationField, track: Track
   const mesh: MeshData = mb.build();
   return { mesh, heights, nx, nz };
 }
+
+/** Altitude du terrain final (raccordé à la route) en un point L93, à partir des tuiles construites. */
+export function terrainSampler(tiles: { tile: BBox; heights: Float32Array; nx: number; nz: number }[], fallback: (x: number, y: number) => number) {
+  return (x: number, y: number): number => {
+    const t = tiles.find((e) => x >= e.tile.minX && x <= e.tile.maxX && y >= e.tile.minY && y <= e.tile.maxY);
+    if (!t) return fallback(x, y);
+    const fc = ((x - t.tile.minX) / (t.tile.maxX - t.tile.minX)) * (t.nx - 1), fr = ((t.tile.maxY - y) / (t.tile.maxY - t.tile.minY)) * (t.nz - 1);
+    const c = Math.min(Math.floor(fc), t.nx - 2), r = Math.min(Math.floor(fr), t.nz - 2), u = fc - c, v = fr - r;
+    const H = (rr: number, cc: number) => t.heights[rr * t.nx + cc];
+    return (H(r, c) * (1 - u) + H(r, c + 1) * u) * (1 - v) + (H(r + 1, c) * (1 - u) + H(r + 1, c + 1) * u) * v;
+  };
+}

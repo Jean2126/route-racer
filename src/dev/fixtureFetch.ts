@@ -23,6 +23,20 @@ function elevation(u: string): ArrayBuffer {
   return d.buffer;
 }
 
+/** Canopée synthétique : bosquets épars de 8 à 18 m. */
+function canopy(u: string): ArrayBuffer {
+  const [minX, minY, maxX, maxY] = bbox(u), px = Number(new URL(u).searchParams.get('WIDTH'));
+  const d = new Float32Array(px * px);
+  for (let r = 0; r < px; r++)
+    for (let c = 0; c < px; c++) {
+      const x = minX + ((maxX - minX) * c) / (px - 1), y = maxY - ((maxY - minY) * r) / (px - 1);
+      const forest = Math.sin(x / 90) * Math.cos(y / 70) > 0.35;
+      const crown = Math.max(0, Math.cos(x / 1.6) * Math.cos(y / 1.6));
+      d[r * px + c] = forest ? 4 + 12 * crown : 0;
+    }
+  return d.buffer;
+}
+
 async function ortho(u: string): Promise<Blob> {
   const [minX, minY, maxX, maxY] = bbox(u), n = 256;
   const cv = new OffscreenCanvas(n, n), ctx = cv.getContext('2d')!;
@@ -42,6 +56,8 @@ export const fixtureFetch = (async (input: RequestInfo | URL) => {
   if (u.includes('/navigation/itineraire')) return Response.json(route);
   if (u.includes('troncon_de_route')) return Response.json(troncons);
   if (u.includes('batiment')) return Response.json({ type: 'FeatureCollection', features: [] });
+  if (u.includes('MNH')) return new Response(canopy(u));
+  if (u.includes('zone_de_vegetation')) return Response.json({ type: 'FeatureCollection', features: [] });
   if (u.includes('ELEVATION')) return new Response(elevation(u));
   if (u.includes('ORTHOIMAGERY')) return new Response(await ortho(u));
   return new Response('', { status: 404 });
