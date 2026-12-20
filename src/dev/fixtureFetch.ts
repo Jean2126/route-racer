@@ -57,7 +57,7 @@ export const fixtureFetch = (async (input: RequestInfo | URL) => {
   if (u.includes('troncon_de_route')) return Response.json(troncons);
   if (u.includes('batiment')) return Response.json({ type: 'FeatureCollection', features: [] });
   if (u.includes('MNH')) return new Response(canopy(u));
-  if (u.includes('zone_de_vegetation')) return Response.json({ type: 'FeatureCollection', features: [] });
+  if (u.includes('zone_de_vegetation') || u.includes('surface_hydrographique')) return Response.json({ type: 'FeatureCollection', features: [] });
   if (u.includes('ELEVATION')) return new Response(elevation(u));
   if (u.includes('ORTHOIMAGERY')) return new Response(await ortho(u));
   return new Response('', { status: 404 });

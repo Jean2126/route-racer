@@ -6,6 +6,8 @@ import type { Course } from '../pipeline/buildCourse';
 import { fromL93 } from '../geo/projection';
 import { setupLighting } from './lighting';
 import { createTrees } from './trees';
+import { createDecor } from './decor';
+export { createCarModel } from './car';
 import { createGroundMaterial } from './groundMaterial';
 import { buildRoadSurfaces } from '../mesh/roadSurfaces';
 import { asphaltTextures, facadeTexture, gravelTexture, plainWallTexture } from './textures';
@@ -82,25 +84,6 @@ async function blobTexture(blob: Blob): Promise<Texture> {
   return t;
 }
 
-export function createCarModel(): { group: Group; wheels: Mesh[] } {
-  const group = new Group();
-  const paint = new MeshStandardMaterial({ color: '#c0392b', metalness: 0.4, roughness: 0.35 });
-  const body = new Mesh(new BoxGeometry(1.8, 0.55, 4.4), paint);
-  body.position.y = 0.0;
-  const cabin = new Mesh(new BoxGeometry(1.5, 0.45, 2.1), new MeshStandardMaterial({ color: '#1f2a33', roughness: 0.2 }));
-  cabin.position.set(0, 0.48, 0.25);
-  for (const m of [body, cabin]) { m.castShadow = true; group.add(m); }
-  const wheelGeo = new CylinderGeometry(0.32, 0.32, 0.24, 20).rotateZ(Math.PI / 2);
-  const tyre = new MeshStandardMaterial({ color: '#111', roughness: 0.9 });
-  const wheels = Array.from({ length: 4 }, () => {
-    const w = new Mesh(wheelGeo, tyre);
-    w.castShadow = true;
-    group.add(w);
-    return w;
-  });
-  return { group, wheels };
-}
-
 export async function createScene(course: Course, container: HTMLElement) {
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -128,7 +111,8 @@ export async function createScene(course: Course, container: HTMLElement) {
   const roofs = new Mesh(roofGeo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
   const buildings = new Group();
   for (const m of [facades, plainWalls, roofs]) { m.castShadow = true; m.receiveShadow = true; buildings.add(m); }
-  scene.add(road, shoulders, line, rails, buildings, createTrees(course.trees));
+  const decor = createDecor(course.decor);
+  scene.add(road, shoulders, line, rails, buildings, createTrees(course.trees), decor.group);
 
   const textures = await Promise.all(course.terrainTiles.map((t) => blobTexture(t.ortho).catch(() => null)));
   roofGeo.setAttribute('color', roofColors(B, course.terrainTiles, textures));
@@ -158,7 +142,7 @@ export async function createScene(course: Course, container: HTMLElement) {
   const followSun = light.follow;
 
   return {
-    scene, renderer, camera, followSun,
+    scene, renderer, camera, followSun, updateDecor: decor.update,
     dispose() {
       window.removeEventListener('resize', onResize);
       scene.traverse((o) => {

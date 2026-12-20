@@ -119,6 +119,7 @@ async function play(course: Course): Promise<void> {
     });
     rig.update(tr, vehicle.speed, dt);
     view.followSun(tr.position.x, tr.position.y, tr.position.z);
+    view.updateDecor(dt);
     hud.update({
       speedKmh: vehicle.speed * 3.6, gear: vehicle.powertrain.gear, auto: vehicle.powertrain.auto,
       rpm: vehicle.powertrain.rpm, redline: CAR.engine.redline, elapsed: race.elapsed, best: race.bestTime, state: race.state, fps, missedCheckpoint: race.missedCheckpoint,

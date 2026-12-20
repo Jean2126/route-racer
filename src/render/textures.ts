@@ -86,3 +86,21 @@ export function plainWallTexture(): Texture {
   const n = 128, grain = tileableNoise(n, 16, 14);
   return toTexture(n, (x, y) => { const g = (0.85 + 0.15 * grain[y * n + x]) * ((x % 16) < 1 ? 0.75 : 1); return [200 * g, 196 * g, 188 * g]; }, true);
 }
+
+/** Normales de vaguelettes pour l'eau (répétables). */
+export function waterNormals(): Texture {
+  const n = 256, a = tileableNoise(n, 8, 21), b = tileableNoise(n, 24, 22), h = new Float32Array(n * n);
+  for (let i = 0; i < h.length; i++) h[i] = a[i] * 0.6 + b[i] * 0.4;
+  return normalMap(n, h, 6);
+}
+
+/** Balise de virage : chevron blanc sur fond bleu. */
+export function chevronTexture(): Texture {
+  const n = 128;
+  return toTexture(n, (x, y) => {
+    const u = x / n - 0.5, v = Math.abs(y / n - 0.5);
+    const inArrow = u > v * 0.9 - 0.18 && u < v * 0.9 + 0.05;
+    const border = x < 4 || y < 4 || x > n - 5 || y > n - 5;
+    return inArrow || border ? [245, 245, 245] : [20, 70, 160];
+  }, true);
+}

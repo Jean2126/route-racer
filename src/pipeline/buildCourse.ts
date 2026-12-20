@@ -6,6 +6,9 @@ import { fetchRoute } from '../data/ign/route';
 import { fetchRoadSegments, mergeById, validateRoute } from '../data/ign/roadSegments';
 import { canopyTileUrl, decodeBil, elevationTileUrl, orthoTileUrl, tilesCovering, TILE_SIZE_M } from '../data/ign/rasterTiles';
 import { fetchVegetation } from '../data/ign/vegetation';
+import { fetchWater } from '../data/ign/hydro';
+import { buildWaterMesh } from '../decor/water';
+import { placeChevrons, placeDelineators, type Post } from '../decor/roadside';
 import { buildFarTerrain, farArea, FAR_ORTHO_PX, FAR_PX } from '../terrain/farTerrain';
 import { placeTrees, type TreeSet } from '../vegetation/placeTrees';
 import { fetchBuildings } from '../data/ign/buildings';
@@ -32,8 +35,10 @@ export type TerrainTileData = {
 };
 /** Relief lointain (horizon) ; null si indisponible (décor seulement). */
 export type FarTerrain = { mesh: MeshData; ortho: Blob } | null;
+/** Eau et équipements de la route. */
+export type Decor = { water: MeshData; posts: Post[]; chevrons: (Post & { side: number })[] };
 export type Course = {
-  track: TrackModel; road: MeshData; terrainTiles: TerrainTileData[]; buildings: BuildingMeshes; trees: TreeSet; far: FarTerrain; routeKey: string;
+  track: TrackModel; road: MeshData; terrainTiles: TerrainTileData[]; buildings: BuildingMeshes; trees: TreeSet; far: FarTerrain; decor: Decor; routeKey: string;
 };
 
 export const STEPS = [
@@ -138,6 +143,7 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
     })),
     Promise.all(tiles.map(async (t) => { const z = await fetchVegetation(t, opts); report(5, ++done / (2 * tiles.length)); return z; })),
   ]);
+  const water = mergeById(await Promise.all(tiles.map((t) => fetchWater(t, opts).catch(() => []))));
 
   report(6);
   const frame = createLocalFrame(track.originL93);
@@ -151,11 +157,23 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
     tiles, canopies, canopyField, canopyPx: ELEVATION_PX, zones: mergeById(zoneLists), buildings, frame, locate,
     groundAt: terrainSampler(terrainTiles, (x, y) => field.heightAt(x, y)),
   });
+  // Agglomération : bâtiment à moins de 40 m (pas de balises de bord de route en ville).
+  const builtCells = new Set<string>();
+  for (const bd of buildings) {
+    const [lx, ly] = frame.toLocal(bd.footprint[0]);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) builtCells.add(`${Math.floor(lx / 40) + dx},${Math.floor(-ly / 40) + dz}`);
+  }
+  const decor: Decor = {
+    water: buildWaterMesh(water, terrainTiles, frame),
+    posts: placeDelineators(track, (x, z) => builtCells.has(`${Math.floor(x / 40)},${Math.floor(z / 40)}`)),
+    chevrons: placeChevrons(track),
+  };
   const [fh, fo] = await Promise.all([farHeights, farOrtho]);
   const far: FarTerrain = fh && fo ? { mesh: buildFarTerrain(fh, area, frame, tiles), ortho: fo } : null;
   const course: Course = {
     track,
     far,
+    decor,
     road: buildRoadMesh(track),
     terrainTiles,
     buildings: buildBuildingMesh(buildings, field, frame),

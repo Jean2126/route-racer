@@ -22,6 +22,7 @@ function fakeFetch(routeJson = fx('route.json')) {
     if (u.includes('batiment')) return new Response(fx('batiments.json'));
     if (u.includes('MNH')) return new Response(canopyBil());
     if (u.includes('zone_de_vegetation')) return new Response(JSON.stringify({ features: [] }));
+    if (u.includes('surface_hydrographique')) return new Response(JSON.stringify({ features: [] }));
     if (u.includes('ELEVATION')) return new Response(flatBil());
     if (u.includes('ORTHOIMAGERY')) return new Response(jpeg1px);
     return new Response('', { status: 404 });
@@ -48,6 +49,10 @@ test('chaîne complète sur fixtures', async () => {
   const orthoWidths = urls.filter((u) => u.includes('ORTHOIMAGERY')).map((u) => Number(u.match(/WIDTH=(\d+)/)![1]));
   expect(orthoWidths).toContain(1536);
   expect(orthoWidths.every((w) => [1024, 1536, 2048].includes(w))).toBe(true);
+  // équipements : balises de bord de route (aucun bâti dans la fixture), eau absente
+  expect(urls.some((u) => u.includes('surface_hydrographique'))).toBe(true);
+  expect(c.decor.water.positions.length).toBe(0);
+  expect(c.decor.posts.length).toBeGreaterThan(10);
   // horizon : relief et photo basse résolution sur 24 km
   expect(urls.some((u) => u.includes('ELEVATIONGRIDCOVERAGE.HIGHRES') && u.includes('WIDTH=257'))).toBe(true);
   expect(urls.some((u) => u.includes('ORTHOIMAGERY') && u.includes('WIDTH=2048'))).toBe(true);

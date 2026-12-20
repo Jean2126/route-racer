@@ -16,7 +16,7 @@ export function vegetationKind(nature: string): VegetationKind {
   return 'mixte';
 }
 
-const openRing = (r: number[][]): Vec2[] => {
+export const openRing = (r: number[][]): Vec2[] => {
   const ring = r.map((c) => [c[0], c[1]] as Vec2);
   const a = ring[0], b = ring[ring.length - 1];
   if (ring.length > 1 && a[0] === b[0] && a[1] === b[1]) ring.pop();
