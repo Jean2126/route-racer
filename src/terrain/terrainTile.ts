@@ -4,7 +4,7 @@ import type { TrackModel } from '../track/trackModel';
 import type { ElevationField } from './elevationField';
 import { MeshBuilder, type MeshData } from '../mesh/meshData';
 
-export const TERRAIN_CELL_M = 4;
+export const TERRAIN_CELL_M = 2;
 export const CORRIDOR_HALF_WIDTH_M = 250;
 const CARVE = 0.3, EDGE_DROP = 0.15, SHOULDER = 0.5, BLEND = 5.5;
 const CELL = 16;

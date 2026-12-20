@@ -6,6 +6,7 @@ import type { Course } from '../pipeline/buildCourse';
 import { fromL93 } from '../geo/projection';
 import { setupLighting } from './lighting';
 import { createTrees } from './trees';
+import { createGroundMaterial } from './groundMaterial';
 import type { MeshData } from '../mesh/meshData';
 import type { TrackModel } from '../track/trackModel';
 import { MeshBuilder } from '../mesh/meshData';
@@ -86,8 +87,7 @@ export async function createScene(course: Course, container: HTMLElement) {
 
   const textures = await Promise.all(course.terrainTiles.map((t) => blobTexture(t.ortho).catch(() => null)));
   course.terrainTiles.forEach((t, i) => {
-    const mat = new MeshStandardMaterial({ color: textures[i] ? '#ffffff' : '#7a8f5a', map: textures[i], roughness: 1 });
-    const m = new Mesh(toGeometry(t.mesh), mat);
+    const m = new Mesh(toGeometry(t.mesh), createGroundMaterial(textures[i]));
     m.receiveShadow = true;
     scene.add(m);
   });

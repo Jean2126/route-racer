@@ -46,6 +46,8 @@ export const STEPS = [
   'Génération 3D',
 ];
 const ELEVATION_PX = 513;
+const ORTHO_ROAD_PX = 1536;
+const ORTHO_PX = 1024;
 
 function distToPolyline(p: Vec2, pts: Vec2[]): number {
   let best = Infinity;
@@ -110,7 +112,9 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
   done = 0;
   const orthos = await Promise.all(
     tiles.map(async (t) => {
-      const b = (await ignFetch(orthoTileUrl(t), 'blob', opts)) as Blob;
+      // Plus de détail là où passe la route ; mémoire graphique maîtrisée ailleurs.
+      const crossed = distToPolyline([(t.minX + t.maxX) / 2, (t.minY + t.maxY) / 2], routeL93) <= (TILE_SIZE_M * Math.SQRT2) / 2;
+      const b = (await ignFetch(orthoTileUrl(t, crossed ? ORTHO_ROAD_PX : ORTHO_PX), 'blob', opts)) as Blob;
       report(3, ++done / tiles.length);
       return b;
     }),

@@ -44,6 +44,10 @@ test('chaîne complète sur fixtures', async () => {
   }
   expect(c.buildings.positions.length).toBe(0);
   expect(c.routeKey).toMatch(/^[0-9a-f]{8}$/);
+  // photo aérienne : 1536 px (33 cm) sur les tuiles traversées par la route, 1024 px ailleurs
+  const orthoWidths = urls.filter((u) => u.includes('ORTHOIMAGERY')).map((u) => Number(u.match(/WIDTH=(\d+)/)![1]));
+  expect(orthoWidths).toContain(1536);
+  expect(orthoWidths.every((w) => [1024, 1536, 2048].includes(w))).toBe(true);
   // horizon : relief et photo basse résolution sur 24 km
   expect(urls.some((u) => u.includes('ELEVATIONGRIDCOVERAGE.HIGHRES') && u.includes('WIDTH=257'))).toBe(true);
   expect(urls.some((u) => u.includes('ORTHOIMAGERY') && u.includes('WIDTH=2048'))).toBe(true);

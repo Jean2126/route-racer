@@ -15,19 +15,19 @@ const frame = createLocalFrame([0, 256]);
 const track = straightTrack(512, 6, 0, 100);
 const tile = { minX: 0, minY: 0, maxX: 512, maxY: 512 };
 
-test('constantes', () => { expect(TERRAIN_CELL_M).toBe(4); expect(CORRIDOR_HALF_WIDTH_M).toBe(250); });
+test('constantes', () => { expect(TERRAIN_CELL_M).toBe(2); expect(CORRIDOR_HALF_WIDTH_M).toBe(250); });
 
-test('grille 129×129 raccordée à la route', () => {
+test('grille 257×257 (2 m) raccordée à la route', () => {
   const t = buildTerrainTile(tile, flatField(103), track, frame);
-  expect(t.nx).toBe(129); expect(t.nz).toBe(129);
-  expect(t.heights.length).toBe(129 * 129);
-  const h = (r: number, c: number) => t.heights[r * 129 + c];
-  expect(h(64, 50)).toBeCloseTo(99.7, 5); // sous l'axe (ligne 64 = y 256)
-  expect(h(59, 50)).toBeCloseTo(103, 5); // 20 m au nord
+  expect(t.nx).toBe(257); expect(t.nz).toBe(257);
+  expect(t.heights.length).toBe(257 * 257);
+  const h = (r: number, c: number) => t.heights[r * 257 + c];
+  expect(h(128, 100)).toBeCloseTo(99.7, 5); // sous l'axe (ligne 128 = y 256)
+  expect(h(118, 100)).toBeCloseTo(103, 5); // 20 m au nord
   expect(h(0, 0)).toBeCloseTo(103, 5);
   // 4 m de l'axe : à moins d'une diagonale de maille du bord → maintenu sous la chaussée
-  expect(h(63, 50)).toBeCloseTo(99.7, 4);
-  expect(h(61, 50)).toBeCloseTo(103, 4); // 12 m : terrain d'origine
+  expect(h(126, 100)).toBeCloseTo(99.7, 4);
+  expect(h(122, 100)).toBeCloseTo(103, 4); // 12 m : terrain d'origine
   // ligne 0 = nord : position Z locale = −(512 − 256)
   expect(t.mesh.positions[2]).toBeCloseTo(-256, 5);
   expect(t.mesh.positions[1]).toBeCloseTo(h(0, 0), 5);
@@ -41,12 +41,12 @@ test('aucun NaN', () => {
 
 test('pont : terrain non raccordé', () => {
   const t = buildTerrainTile(tile, flatField(80), straightTrack(512, 6, 0, 100, { isBridge: true }), frame);
-  expect(t.heights[64 * 129 + 50]).toBeCloseTo(80, 5);
+  expect(t.heights[128 * 257 + 100]).toBeCloseTo(80, 5);
 });
 
 /** Hauteur de la surface du terrain en (x, z) locaux, avec la même triangulation que le maillage. */
 function surfaceAt(t: { heights: Float32Array; nx: number }, x: number, z: number) {
-  const fc = x / 4, fr = (z + 256) / 4; // tuile 0…512, origine locale [0, 256] → nœud (0,0) en x = 0, z = −256
+  const fc = x / 2, fr = (z + 256) / 2; // tuile 0…512, origine locale [0, 256] → nœud (0,0) en x = 0, z = −256
   const c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, H = (rr: number, cc: number) => t.heights[rr * t.nx + cc];
   // triangles (a, a+nx, a+1) et (a+1, a+nx, a+nx+1)
   return u + v <= 1 ? H(r, c) + u * (H(r, c + 1) - H(r, c)) + v * (H(r + 1, c) - H(r, c))
