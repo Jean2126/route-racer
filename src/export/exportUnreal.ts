@@ -16,6 +16,7 @@ import { buildBuildingMesh } from '../mesh/buildingMesh';
 import { buildWaterMesh } from '../decor/water';
 import { buildingsClearOfRoad } from '../decor/clearRoad';
 import { despike } from './despike';
+import { importGuide } from './importGuide';
 import { ElevationField } from '../terrain/elevationField';
 import { trackLocator } from '../terrain/terrainTile';
 import { buildRoadSurfaces } from '../mesh/roadSurfaces';
@@ -155,6 +156,13 @@ export async function exportUnreal(points: LngLat[], outDir: string, opts: IgnFe
     treeRows.push(`${x},${y},${z},${T.heights[i].toFixed(2)},${T.conifer[i] ? 'resineux' : 'feuillu'},${Math.round((r - Math.floor(r)) * 360)}`);
   }
   writeFileSync(join(outDir, 'arbres.csv'), treeRows.join('\n') + '\n');
+  // Tableaux de données Unreal : la première colonne est le nom (unique) de la ligne.
+  const dtRows = ['Name,X,Y,Z,Height,Species,Yaw', ...treeRows.slice(1).map((r, i) => `T${i},${r}`)];
+  writeFileSync(join(outDir, 'arbres_datatable.csv'), dtRows.join('\n') + '\n');
+  const propsDT = (prefix: string, items: { x: number; y: number; z: number; heading: number; side?: number }[]) =>
+    ['Name,X,Y,Z,Yaw,Side', ...items.map((p, i) => `${prefix}${i},${uf.fromScene(p.x, p.y, p.z).join(',')},${yawFromHeading(p.heading)},${p.side ?? 0}`)].join('\n') + '\n';
+  writeFileSync(join(outDir, 'balises_datatable.csv'), propsDT('B', course.decor.posts));
+  writeFileSync(join(outDir, 'chevrons_datatable.csv'), propsDT('C', course.decor.chevrons));
   const props = (items: { x: number; y: number; z: number; heading: number; side?: number }[]) =>
     ['x_cm,y_cm,z_cm,lacet_deg,cote', ...items.map((p) => `${uf.fromScene(p.x, p.y, p.z).join(',')},${yawFromHeading(p.heading)},${p.side ?? 0}`)].join('\n') + '\n';
   writeFileSync(join(outDir, 'balises.csv'), props(course.decor.posts));
@@ -186,12 +194,16 @@ export async function exportUnreal(points: LngLat[], outDir: string, opts: IgnFe
       layers: layerFiles, source: lidarTiles ? 'LiDAR HD 0,5 m' : 'RGE ALTI 1 m',
     },
     meshes: { gltf: 'troncon.gltf', units: 'mètres, Y vers le haut (glTF), origine = origine du paysage, altitude − z0' },
-    instances: { trees: 'arbres.csv', posts: 'balises.csv', chevrons: 'chevrons.csv' },
+    instances: {
+      trees: 'arbres.csv', posts: 'balises.csv', chevrons: 'chevrons.csv',
+      treesDataTable: 'arbres_datatable.csv', postsDataTable: 'balises_datatable.csv', chevronsDataTable: 'chevrons_datatable.csv',
+    },
     road: { spline: 'route_axe.json', lengthM: Math.round(track.length * 10) / 10 },
     start: { positionCm: uf.fromScene(start.pos[0], start.pos[1] + 0.5, start.pos[2]), yawDeg: deg(Math.atan2(start.tangent[2], start.tangent[0])) },
     ortho: { pixelM: ORTHO_TILE_M / ORTHO_PX, tiles: orthoTiles },
     counts: { trees: T.count, posts: course.decor.posts.length, chevrons: course.decor.chevrons.length, buildings: buildings.length, waterZones: waterZones.length },
   };
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+  writeFileSync(join(outDir, 'LISEZ-MOI.md'), importGuide(manifest));
   return manifest;
 }

@@ -61,4 +61,14 @@ test('paquet d\'import Unreal complet et cohérent', async () => {
   expect(manifest.ortho.tiles.length).toBeGreaterThan(0);
   for (const t of manifest.ortho.tiles) expect(existsSync(join(out, t.file))).toBe(true);
   expect(steps).toContain('Relief LiDAR 0,5 m');
+  // tableaux de données Unreal : première colonne = nom de ligne unique
+  const dt = readFileSync(join(out, manifest.instances.treesDataTable), 'utf8').trim().split('\n');
+  expect(dt[0]).toBe('Name,X,Y,Z,Height,Species,Yaw');
+  expect(dt[1].startsWith('T0,')).toBe(true);
+  expect(dt.length - 1).toBe(manifest.counts.trees);
+  // mode d'emploi avec les valeurs exactes du tronçon
+  const guide = readFileSync(join(out, 'LISEZ-MOI.md'), 'utf8');
+  expect(guide).toContain(String(manifest.landscape.size));
+  expect(guide).toContain(`X ${manifest.landscape.location[0]}`);
+  expect(guide).toContain(`Z ${manifest.landscape.scale[2]}`);
 }, 60_000);
