@@ -8,10 +8,26 @@ export const TERRAIN_CELL_M = 2;
 export const CORRIDOR_HALF_WIDTH_M = 250;
 const CARVE = 0.3, EDGE_DROP = 0.15, SHOULDER = 0.5, BLEND = 5.5;
 const CELL = 16;
-/** Tout nœud à moins d'une diagonale de maille du bord de chaussée reste sous la route : aucun triangle ne la traverse. */
-const CLAMP_REACH = SHOULDER + TERRAIN_CELL_M * Math.SQRT2 + 0.1;
 
 type Hit = { d: number; roadY: number; halfW: number; bridge: boolean };
+
+/**
+ * Raccord du terrain à la route (hors ponts) : sous la chaussée −30 cm (invisible), mélange progressif sur les
+ * accotements, et jamais au-dessus du bord d'accotement (−15 cm) à moins d'une diagonale de maille : aucun triangle
+ * ne traverse la route et aucune tranchée ne piège une roue.
+ */
+export function conformToRoad(h: number, hit: Hit | null, cell = TERRAIN_CELL_M): number {
+  const reach = SHOULDER + cell * Math.SQRT2 + 0.1;
+  if (!hit || hit.bridge) return h;
+  const inner = hit.halfW + SHOULDER;
+  if (hit.d <= inner) h = hit.roadY - CARVE;
+  else if (hit.d <= inner + BLEND) {
+    const t = (hit.d - inner) / BLEND;
+    h = (hit.roadY - EDGE_DROP) * (1 - t) + h * t;
+  }
+  if (hit.d <= hit.halfW + reach) h = Math.min(h, hit.roadY - (hit.d <= inner ? CARVE : EDGE_DROP));
+  return h;
+}
 
 /** Index spatial des segments de l'axe pour trouver le point de route le plus proche. */
 export function trackLocator(track: TrackModel) {
@@ -84,19 +100,7 @@ export function buildTerrainTile(tile: BBox, field: ElevationField, track: Track
   const meanRoad = track.samples.reduce((a, s) => a + s.pos[1], 0) / Math.max(1, track.samples.length);
   fillNaN(heights, nx, meanRoad);
 
-  for (let i = 0; i < heights.length; i++) {
-    const hit = locate(local[i][0], local[i][1]);
-    if (!hit || hit.bridge) continue;
-    const inner = hit.halfW + SHOULDER;
-    if (hit.d <= inner) heights[i] = hit.roadY - CARVE;
-    else if (hit.d <= inner + BLEND) {
-      const t = (hit.d - inner) / BLEND;
-      heights[i] = (hit.roadY - EDGE_DROP) * (1 - t) + heights[i] * t;
-    }
-    // Jamais au-dessus du bitume : sous la chaussée −30 cm (invisible), au-delà au niveau du bord d'accotement
-    // (−15 cm), pour qu'aucun triangle ne traverse la route sans creuser de tranchée qui piégerait une roue.
-    if (hit.d <= hit.halfW + CLAMP_REACH) heights[i] = Math.min(heights[i], hit.roadY - (hit.d <= inner ? CARVE : EDGE_DROP));
-  }
+  for (let i = 0; i < heights.length; i++) heights[i] = conformToRoad(heights[i], locate(local[i][0], local[i][1]));
 
   const mb = new MeshBuilder();
   for (let r = 0; r < nz; r++)

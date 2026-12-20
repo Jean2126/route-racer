@@ -13,8 +13,8 @@ test('glTF 2.0 valide : maillages nommés, matériaux, accesseurs bornés, tampo
     { name: 'Toits', mesh: tri, material: 'M_Toit', colors: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]) },
   ], 'troncon.bin');
   expect(json.asset.version).toBe('2.0');
-  expect(json.meshes.map((m) => m.name)).toEqual(['Route_Asphalte', 'Toits']);
-  expect(json.materials.map((m) => m.name)).toEqual(['M_Asphalte', 'M_Toit']);
+  expect(json.meshes.map((m: { name: string }) => m.name)).toEqual(['Route_Asphalte', 'Toits']);
+  expect(json.materials.map((m: { name: string }) => m.name)).toEqual(['M_Asphalte', 'M_Toit']);
   expect(json.buffers[0]).toEqual({ uri: 'troncon.bin', byteLength: bin.length });
   for (const v of json.bufferViews) expect(v.byteOffset % 4).toBe(0);
   const pos = json.accessors[json.meshes[0].primitives[0].attributes.POSITION];
