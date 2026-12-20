@@ -86,7 +86,7 @@ async function blobTexture(blob: Blob): Promise<Texture> {
 
 export async function createScene(course: Course, container: HTMLElement) {
   const renderer = new WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -112,7 +112,8 @@ export async function createScene(course: Course, container: HTMLElement) {
   const buildings = new Group();
   for (const m of [facades, plainWalls, roofs]) { m.castShadow = true; m.receiveShadow = true; buildings.add(m); }
   const decor = createDecor(course.decor);
-  scene.add(road, shoulders, line, rails, buildings, createTrees(course.trees), decor.group);
+  const trees = createTrees(course.trees);
+  scene.add(road, shoulders, line, rails, buildings, trees.group, decor.group);
 
   const textures = await Promise.all(course.terrainTiles.map((t) => blobTexture(t.ortho).catch(() => null)));
   roofGeo.setAttribute('color', roofColors(B, course.terrainTiles, textures));
@@ -143,6 +144,18 @@ export async function createScene(course: Course, container: HTMLElement) {
 
   return {
     scene, renderer, camera, followSun, updateDecor: decor.update,
+    updateTrees: () => trees.update(camera.position),
+    /** Applique les réglages du régulateur de qualité (résolution, taille de la carte d'ombres). */
+    applyQuality(q: { pixelRatio: number; shadows: 'high' | 'low' }) {
+      renderer.setPixelRatio(q.pixelRatio);
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      const size = q.shadows === 'high' ? 2048 : 1024;
+      if (light.sun.shadow.mapSize.x !== size) {
+        light.sun.shadow.mapSize.set(size, size);
+        light.sun.shadow.map?.dispose();
+        light.sun.shadow.map = null;
+      }
+    },
     dispose() {
       window.removeEventListener('resize', onResize);
       scene.traverse((o) => {

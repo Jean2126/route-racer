@@ -47,7 +47,7 @@ export function setupLighting(scene: Scene, renderer: WebGLRenderer, lat: number
   const sunColor = new Color('#fff6ea').lerp(new Color('#ffb46b'), warm * 0.7);
   const sun = new DirectionalLight(sunColor, 3.2 - warm * 1.0);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
   const sc = sun.shadow.camera;

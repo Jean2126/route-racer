@@ -5,6 +5,8 @@ export const ATTRIBUTION = '© IGN – BD TOPO, RGE ALTI, BD ORTHO';
 export type HudState = {
   speedKmh: number; gear: number; auto: boolean; rpm: number; redline: number;
   elapsed: number; best: number | null; state: 'ready' | 'running' | 'finished'; fps: number; missedCheckpoint: boolean;
+  /** Charge de rendu de l'image précédente (triangles, appels de dessin). */
+  load?: { triangles: number; calls: number };
 };
 
 export function createHud(root: HTMLElement) {
@@ -31,7 +33,7 @@ export function createHud(root: HTMLElement) {
       bar.classList.toggle('hot', s.rpm > s.redline * 0.9);
       speed.textContent = String(Math.round(Math.abs(s.speedKmh)));
       gear.textContent = formatGear(s.gear, s.auto);
-      fps.textContent = `${Math.round(s.fps)} i/s`;
+      fps.textContent = `${Math.round(s.fps)} i/s` + (s.load ? ` · ${(s.load.triangles / 1e6).toFixed(2)} M triangles · ${s.load.calls} appels` : '');
     },
     dispose() { el.remove(); },
   };

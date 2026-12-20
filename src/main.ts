@@ -9,6 +9,7 @@ import { EdgeLatch, InputManager } from './input/input';
 import { Race } from './game/race';
 import { createScene, createCarModel } from './render/scene';
 import { CameraRig } from './render/cameras';
+import { QualityController } from './render/quality';
 import { mountMapSelect } from './ui/mapSelect';
 import { createLoading } from './ui/loading';
 import { createHud } from './ui/hud';
@@ -90,6 +91,7 @@ async function play(course: Course): Promise<void> {
   };
 
   let last = performance.now(), fps = 60;
+  const quality = new QualityController(Math.min(window.devicePixelRatio, 1.5));
   const frame = (now: number) => {
     if (!running) return;
     const dt = Math.min((now - last) / 1000, 0.1);
@@ -120,9 +122,12 @@ async function play(course: Course): Promise<void> {
     rig.update(tr, vehicle.speed, dt);
     view.followSun(tr.position.x, tr.position.y, tr.position.z);
     view.updateDecor(dt);
+    view.updateTrees();
+    if (quality.frame(dt)) view.applyQuality(quality);
     hud.update({
       speedKmh: vehicle.speed * 3.6, gear: vehicle.powertrain.gear, auto: vehicle.powertrain.auto,
       rpm: vehicle.powertrain.rpm, redline: CAR.engine.redline, elapsed: race.elapsed, best: race.bestTime, state: race.state, fps, missedCheckpoint: race.missedCheckpoint,
+      load: { triangles: view.renderer.info.render.triangles, calls: view.renderer.info.render.calls },
     });
     view.renderer.render(view.scene, view.camera);
     requestAnimationFrame(frame);
