@@ -3,11 +3,12 @@ import {
   HemisphereLight, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Texture, WebGLRenderer,
 } from 'three';
 import type { Course } from '../pipeline/buildCourse';
+import { fromL93 } from '../geo/projection';
+import { setupLighting } from './lighting';
 import type { MeshData } from '../mesh/meshData';
 import type { TrackModel } from '../track/trackModel';
 import { MeshBuilder } from '../mesh/meshData';
 
-const SKY = new Color('#a9c8e8');
 
 function toGeometry(m: MeshData): BufferGeometry {
   const g = new BufferGeometry();
@@ -72,15 +73,8 @@ export async function createScene(course: Course, container: HTMLElement) {
   container.appendChild(renderer.domElement);
 
   const scene = new Scene();
-  scene.background = SKY;
-  scene.fog = new Fog(SKY, 300, 1500);
-  scene.add(new HemisphereLight('#dfefff', '#5b5140', 0.9), new AmbientLight('#ffffff', 0.15));
-  const sun = new DirectionalLight('#fff4e0', 2.2);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  const sc = sun.shadow.camera;
-  sc.left = -60; sc.right = 60; sc.top = 60; sc.bottom = -60; sc.near = 1; sc.far = 400;
-  scene.add(sun, sun.target);
+  const [lon, lat] = fromL93(course.track.originL93);
+  const light = setupLighting(scene, renderer, lat, lon);
 
   const road = new Mesh(toGeometry(course.road), new MeshStandardMaterial({ color: '#3d3f42', roughness: 0.92, side: DoubleSide }));
   road.receiveShadow = true;
@@ -97,7 +91,7 @@ export async function createScene(course: Course, container: HTMLElement) {
     scene.add(m);
   });
 
-  const camera = new PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 5000);
+  const camera = new PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 40_000);
   const onResize = () => {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
@@ -105,11 +99,7 @@ export async function createScene(course: Course, container: HTMLElement) {
   };
   window.addEventListener('resize', onResize);
 
-  /** Le soleil suit la voiture pour garder des ombres nettes. */
-  const followSun = (x: number, y: number, z: number) => {
-    sun.position.set(x + 80, y + 150, z + 60);
-    sun.target.position.set(x, y, z);
-  };
+  const followSun = light.follow;
 
   return {
     scene, renderer, camera, followSun,
@@ -122,6 +112,7 @@ export async function createScene(course: Course, container: HTMLElement) {
           mats.forEach((m) => { (m as MeshStandardMaterial).map?.dispose(); m.dispose(); });
         }
       });
+      light.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },
