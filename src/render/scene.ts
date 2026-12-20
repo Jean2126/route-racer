@@ -92,6 +92,15 @@ export async function createScene(course: Course, container: HTMLElement) {
     scene.add(m);
   });
 
+  if (course.far) {
+    const tex = await blobTexture(course.far.ortho).catch(() => null);
+    const far = new Mesh(toGeometry(course.far.mesh), new MeshStandardMaterial({
+      color: tex ? '#ffffff' : '#6d7a5c', map: tex, roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4,
+    }));
+    far.renderOrder = -1;
+    scene.add(far);
+  }
+
   const camera = new PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 40_000);
   const onResize = () => {
     camera.aspect = container.clientWidth / container.clientHeight;

@@ -6,6 +6,7 @@ import { fetchRoute } from '../data/ign/route';
 import { fetchRoadSegments, mergeById, validateRoute } from '../data/ign/roadSegments';
 import { canopyTileUrl, decodeBil, elevationTileUrl, orthoTileUrl, tilesCovering, TILE_SIZE_M } from '../data/ign/rasterTiles';
 import { fetchVegetation } from '../data/ign/vegetation';
+import { buildFarTerrain, farArea, FAR_ORTHO_PX, FAR_PX } from '../terrain/farTerrain';
 import { placeTrees, type TreeSet } from '../vegetation/placeTrees';
 import { fetchBuildings } from '../data/ign/buildings';
 import { ElevationField } from '../terrain/elevationField';
@@ -29,7 +30,11 @@ export type TerrainTileData = {
   origin: [number, number, number];
   size: [number, number];
 };
-export type Course = { track: TrackModel; road: MeshData; terrainTiles: TerrainTileData[]; buildings: MeshData; trees: TreeSet; routeKey: string };
+/** Relief lointain (horizon) ; null si indisponible (décor seulement). */
+export type FarTerrain = { mesh: MeshData; ortho: Blob } | null;
+export type Course = {
+  track: TrackModel; road: MeshData; terrainTiles: TerrainTileData[]; buildings: MeshData; trees: TreeSet; far: FarTerrain; routeKey: string;
+};
 
 export const STEPS = [
   "Calcul de l'itinéraire",
@@ -96,6 +101,10 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
     }),
   );
   const track = buildTrackModel(centerline, segments, field);
+  const area = farArea(bboxOf(routeL93, 0));
+  const farHeights = ignFetch(elevationTileUrl(area, FAR_PX), 'arrayBuffer', opts)
+    .then((b) => decodeBil(b as ArrayBuffer, FAR_PX)).catch(() => null);
+  const farOrtho = ignFetch(orthoTileUrl(area, FAR_ORTHO_PX), 'blob', opts).then((b) => b as Blob).catch(() => null);
 
   report(3);
   done = 0;
@@ -138,8 +147,11 @@ export async function buildCourse(points: LngLat[], onProgress: (step: string, r
     tiles, canopies, canopyField, canopyPx: ELEVATION_PX, zones: mergeById(zoneLists), buildings, frame, locate,
     groundAt: terrainSampler(terrainTiles, (x, y) => field.heightAt(x, y)),
   });
+  const [fh, fo] = await Promise.all([farHeights, farOrtho]);
+  const far: FarTerrain = fh && fo ? { mesh: buildFarTerrain(fh, area, frame, tiles), ortho: fo } : null;
   const course: Course = {
     track,
+    far,
     road: buildRoadMesh(track),
     terrainTiles,
     buildings: buildBuildingMesh(buildings, field, frame),

@@ -44,6 +44,11 @@ test('chaîne complète sur fixtures', async () => {
   }
   expect(c.buildings.positions.length).toBe(0);
   expect(c.routeKey).toMatch(/^[0-9a-f]{8}$/);
+  // horizon : relief et photo basse résolution sur 24 km
+  expect(urls.some((u) => u.includes('ELEVATIONGRIDCOVERAGE.HIGHRES') && u.includes('WIDTH=257'))).toBe(true);
+  expect(urls.some((u) => u.includes('ORTHOIMAGERY') && u.includes('WIDTH=2048'))).toBe(true);
+  expect(c.far).not.toBeNull();
+  expect(c.far!.mesh.positions.length).toBe(257 * 257 * 3);
   // végétation : une cime par tuile, jamais sur la route
   expect(urls.some((u) => u.includes('MNH'))).toBe(true);
   expect(c.trees.count).toBeGreaterThanOrEqual(1);
